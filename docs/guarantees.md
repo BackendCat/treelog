@@ -55,7 +55,7 @@ to the printer could still give a misleading success.
 | One bad signature with the name and id of a known key refuses the note | proof | `tally` |
 | A size has one spelling, and one from 2^64 on is refused | proof | `Decimal` |
 | What logs publish is read: the example of the standard, heads of sum.golang.org with two signatures, of Rekor v2 with a witness | tests | `published_key`, `rekor`, `tests/example.py` |
-| It answers as Go does, on the same text | tests, [with these exceptions](#beside-go) | `tests/judge` |
+| Both readers checked Ed25519 on saved heads | [tests](#beside-go) | `tests/judge` |
 
 **Every call**
 
@@ -81,7 +81,8 @@ to the printer could still give a misleading success.
 - unused bits in base64 that aren't zero, and capital letters in the id of a key. The standard forbids both.
 - a tree without entries that has another root than the one of RFC 6962, and an empty line behind the root.
 - a repeated signature line of one key, without checking the second.
-- the ML-DSA-44 signatures of sum.golang.org, which treelog passes over.
+
+Neither reader checked ML-DSA-44 in this test.
 
 Only treelog takes sizes from 2^63 to 2^64 - 1.
 
