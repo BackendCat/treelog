@@ -1,0 +1,12 @@
+Refused: goal returns, line 113
+A proof would be taken for any newer root.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -139,5 +139,5 @@
+     }
+     let Some((a, b)) = sub(m, n, true, old, path) else { return false; };
+-    a == *old && b == *new
++    a == *old
+ }
+ 

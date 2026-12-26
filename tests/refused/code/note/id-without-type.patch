@@ -1,0 +1,11 @@
+Refused: result ≡ specs.key_id name.now public.now
+The id of a key is hashed without the type of the key.
+
+--- a/src/key.rt
++++ b/src/key.rt
+@@ -93,5 +93,4 @@
+     let mut text = name.to_vec();
+     text.push(10);
+-    text.push(1);
+     text.extend_from_slice(public);
+     let hash = sha256(&text);

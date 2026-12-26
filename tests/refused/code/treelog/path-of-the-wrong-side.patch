@@ -1,0 +1,12 @@
+Refused: generate
+A path is made with the hash of the side that holds the entry.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -167,5 +167,5 @@
+     if m <= k {
+         let mut path = generate(prefix, known, m, &entries[..k]);
+-        path.push(root(&entries[k..]));
++        path.push(root(&entries[..k]));
+         return path;
+     }

@@ -70,6 +70,34 @@ fn ascend(i: usize, n: usize, path: &[[u8; 32]], start: &[u8; 32]) -> Option<[u8
     Some(node(top, &below))
 }
 
+/// What a new head is to the one that was saved, of the same log.
+#[derive(Clone, Copy)]
+pub enum Step {
+    /// It has more entries and begins with all the old ones. Save it.
+    Newer,
+    /// The saved one begins with all that this one has. Servers keep old answers. Keep the saved one.
+    Older,
+    Same,
+}
+
+/// Hold a new head against the saved one. The path is the one from the smaller tree to the larger. None means that the path is
+/// wrong or that the log changed what it had shown.
+pub fn follow(saved: usize, new: usize, path: &[[u8; 32]], saved_root: &[u8; 32], new_root: &[u8; 32]) -> Option<Step>
+    ensures newer { result ≡ Some types.Newer → (saved < new) × specs.Consistent saved new path.now saved_root.now new_root.now }
+    ensures older { result ≡ Some types.Older → (new < saved) × specs.Consistent new saved path.now new_root.now saved_root.now }
+    ensures same { result ≡ Some types.Same → (saved ≡ new) × (saved_root.now ≡ new_root.now) }
+    ensures none {
+        result ≡ None → (saved ≤ new → specs.Consistent saved new path.now saved_root.now new_root.now → ⊥)
+          × (new < saved → specs.Consistent new saved path.now new_root.now saved_root.now → ⊥)
+    }
+{
+    if new < saved {
+        return if consistent(new, saved, path, new_root, saved_root) { Some(Step::Older) } else { None };
+    }
+    if !consistent(saved, new, path, saved_root, new_root) { return None; }
+    if new == saved { Some(Step::Same) } else { Some(Step::Newer) }
+}
+
 // Any path of the right length gives a root, so this alone says nothing about the entry.
 fn inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8]) -> Option<[u8; 32]>
     ensures { result ≡ specs.inclusion i n path.now entry.now }

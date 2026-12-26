@@ -1,0 +1,12 @@
+Refused: goal returns-then-i-k,
+An entry on the left is hashed as if it were on the right.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -65,5 +65,5 @@
+     if i < k {
+         let Some(below) = ascend(i, k, rest, start) else { return None; };
+-        return Some(node(&below, top));
++        return Some(node(top, &below));
+     }
+     let Some(below) = ascend(i - k, n - k, rest, start) else { return None; };

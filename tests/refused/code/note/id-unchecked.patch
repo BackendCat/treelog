@@ -1,0 +1,11 @@
+Refused: specs.KeyText text.now k.name k.id k.public
+A key is taken whose id is of another one.
+
+--- a/src/key.rt
++++ b/src/key.rt
+@@ -35,5 +35,4 @@
+         let Some(public) = public.as_array::<32>() else { return None; };
+         let Some(key) = Key::new(name, public) else { return None; };
+-        if digits != &hex(&key.id)[..] { return None; }
+         Some(key)
+     }

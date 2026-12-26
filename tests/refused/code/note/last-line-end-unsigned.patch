@@ -1,0 +1,12 @@
+Refused: grind (take-append-drop (known.i.result + 1)
+The text is returned without its last line feed.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -72,5 +72,5 @@
+         i -= 1;
+         if raw[i] == 10 && raw[i - 1] == 10 {
+-            return Some((&raw[..i], &raw[i + 1..]));
++            return Some((&raw[..i - 1], &raw[i + 1..]));
+         }
+     }

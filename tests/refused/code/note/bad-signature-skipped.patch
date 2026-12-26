@@ -1,0 +1,12 @@
+Refused: goal loop-s-preserved
+A bad signature of a known key is passed over.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -125,5 +125,5 @@
+         tags.push(tag);
+         if let Some(key) = v.key(&s.0, id) {
+-            if !v.verify(&key, body, &s.1[4..]) { return None; }
++            if !v.verify(&key, body, &s.1[4..]) { continue; }
+             if !has(&keys, &key) { keys.push(key); }
+         }

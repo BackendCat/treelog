@@ -1,4 +1,28 @@
-module(name = "treelog", version = "0.1.0")
+"""Transparency logs: Merkle trees and signed checkpoints, in Rattle."""
+
+module(
+    name = "treelog",
+    version = "0.1.0",
+)
+
 bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = ".cache/upstream/rattle",  # .bazelrc has this path too.
+)
+
+# SHA-256.
 bazel_dep(name = "passhash")
+git_override(
+    module_name = "passhash",
+    remote = "https://github.com/BackendCat/passhash.git",
+    tag = "v0.2.0",
+)
+
+# Ed25519 and base64.
 bazel_dep(name = "ratchet")
+git_override(
+    module_name = "ratchet",
+    remote = "https://github.com/BackendCat/ratchet.git",
+    tag = "v0.2.0",
+)

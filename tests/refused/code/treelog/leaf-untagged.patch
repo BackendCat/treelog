@@ -1,0 +1,11 @@
+Refused: digest (0 ∷ entry.now)
+An inner node could pass for an entry.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -13,5 +13,4 @@
+ {
+     let mut input = Vec::new();
+-    input.push(0);
+     input.extend_from_slice(entry);
+     sha256(&input)

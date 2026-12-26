@@ -247,6 +247,9 @@ func (a *asker) notes(data string, count int) {
 	line("5", empty[:43], "")
 	line("5", empty, "more\n")
 	line("5", empty, "more\n\nlines\n")
+	twice := must(note.Sign(&note.Note{Text: "twice\n"}, signers[0]))
+	twice = append(twice, "\u2014 "+signers[0].Name()+" "+base64.StdEncoding.EncodeToString([]byte{byte(signers[0].KeyHash() >> 24), byte(signers[0].KeyHash() >> 16), byte(signers[0].KeyHash() >> 8), byte(signers[0].KeyHash()), 1})+"\n"...)
+	a.note(keys[0], twice)
 	many := must(note.Sign(&note.Note{Text: "many\n"}, signers[0]))
 	for i := range 101 {
 		many = append(many, "\u2014 other "+base64.StdEncoding.EncodeToString([]byte{0, 0, 0, byte(i), 1})+"\n"...)

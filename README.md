@@ -1,39 +1,158 @@
 # treelog
 
-SHA-256 transparency trees and signed checkpoints in Rattle. AnTT proofs
-connect the code to the ordered list of log entries and the bytes signed.
+Checks transparency logs in [Rattle](https://github.com/anthropics/rattle): that a log signed a head, that an entry is in the log, and that a newer log still begins with the older one. **If the check of an entry says yes, a log with this root has exactly these bytes at this place, unless SHA-256 gave two different texts the same hash. That is proved.**
 
-| Bazel target | Rattle crate | Operations |
-| --- | --- | --- |
-| `@treelog//:treelog` | `treelog` | Hash entries, compute a root, make and check inclusion and consistency proofs |
-| `@treelog//note:treelog_note` | `treelog_note` | Verify signed notes and read pinned checkpoints or legacy tree heads |
+[![proved build](https://github.com/BackendCat/treelog/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/treelog/actions/workflows/proved.yml)
+[![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
+[![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Add `bazel_dep(name = "treelog")` and a local path override for this
-checkout to a Rattle workspace that resolves `rattle`, `passhash` and
-`ratchet`. The tree target uses passhash SHA-256. The note target also
-uses ratchet's base64 codec. Both target x86_64 Linux.
+A transparency log is a public list that is only added to. Go has one for the checksums of modules, and Sigstore one for signatures. Rattle is a Rust-like language whose compiler checks proofs about the code. It is a research preview, and nobody has audited treelog.
 
-## Checking an entry
+## Example
 
-Implement [Verifier](note/src/lib.rt) with your trusted keys and signature
-algorithm. Supply the expected origin and canonical full log key from your
-configuration. Pass the original entry bytes and the bottom-up proof.
+The `go` command asks sum.golang.org what a module has to hash to. [examples/go_sum](examples/go_sum/src/main.rt) checks such an answer, here [a real one](examples/go_sum/data) of 2026-12-26:
 
-```rust
-let Some((body, head, keys)) = checkpoint(v, raw, origin, log_key) else {
-    return false;
-};
-let size = head.1;
-let root = head.2;
-verify_inclusion(index, size, path, entry, &root)
+```text
+$ bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 $PWD/examples/go_sum/data
+github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
+github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
+is entry 22152757 of the 74893997 that sum.golang.org signed.
+Its first 74886601 are as they were in an older head.
 ```
 
-Use the same signed size and root for both checks when advancing a saved
-checkpoint. For the same log, require
-`consistent(old_size, size, proof, &old_root, &root)` before replacing it.
-Protect the saved state from rollback. Apply any required witness policy
-to the returned keys.
+This is the check:
 
-[Guarantees and limits](docs/guarantees.md) gives the statements, trust
-assumptions, formats and vector sources. The test targets are
-`@treelog//:vectors` and `@treelog//note:notes`.
+<!-- example: examples/go_sum/src/main.rt 22-44 -->
+```rust
+/// `now` is a newer head of the log. The two proofs belong to its tree.
+fn checked<'a>(
+    lookup: &'a [u8],
+    now: &Checkpoint<'_>,
+    inclusion: &[[u8; 32]],
+    consistency: &[[u8; 32]],
+    module: &str,
+) -> Result<Answer<'a>, &'static str> {
+    let key = Key::read(KEY).ok_or("the key is damaged")?;
+    let (index, record, head) = parts(lookup).ok_or("the answer has another form")?;
+    let then = key.tree_head(head, HEADER).ok_or("the answer isn't signed by the log")?;
+    if !consistent(then.size, now.size, consistency, &then.root, &now.root) {
+        return Err("the log changed or lost older entries");
+    }
+    if !verify_inclusion(index, now.size, inclusion, record, &now.root) {
+        return Err("the record isn't in the log");
+    }
+    // The server chose the index, so the record can be a true one about something else.
+    if !record.starts_with(format!("{} ", module.replace("@", " ")).as_bytes()) {
+        return Err("the record is about another module");
+    }
+    Ok(Answer { index, record, then })
+}
+```
+
+`examples/go_sum/fetch.py MODULE@VERSION FOLDER` gets the answer for another module. It needs Python and curl.
+
+## Install
+
+You need x86-64 Linux with AVX2, a C compiler, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. To run the example, unpack that into `.cache/upstream` of a clone of this repository.
+
+For a project of your own, copy `.bazelversion` and `.bazelrc` from here and add this to `MODULE.bazel`:
+
+```starlark
+bazel_dep(name = "treelog")
+git_override(
+    module_name = "treelog",
+    remote = "https://github.com/BackendCat/treelog.git",
+    tag = "v0.1.0",
+)
+
+bazel_dep(name = "passhash")
+git_override(
+    module_name = "passhash",
+    remote = "https://github.com/BackendCat/passhash.git",
+    tag = "v0.2.0",
+)
+
+bazel_dep(name = "ratchet")
+git_override(
+    module_name = "ratchet",
+    remote = "https://github.com/BackendCat/ratchet.git",
+    tag = "v0.2.0",
+)
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    path = "/path/to/rattle/rattle",  # the rattle/ folder in the checkout
+)
+```
+
+Then put `"@treelog//:treelog"` and `"@treelog//note:treelog_note"` in the `deps` of your target, beside `"@rattle//library/std"`. The first build also checks Rattle's library, which takes minutes and up to 14 GiB of memory.
+
+## Calls
+
+Each `Option` is `None` if anything is wrong. No call says what.
+
+| Call | |
+|---|---|
+| `Key::read(b"name+id+key")` | The key of a log, in the text that the log publishes. Only Ed25519. `Key::new(name, &bytes)` takes 32 raw bytes. |
+| `key.checkpoint(raw)` | A signed head whose first line is the name of the key, as in Sigstore's Rekor v2. Gives `size`, `root`, `extensions` and more. |
+| `key.tree_head(raw, first_line)` | The same for a log with another first line, such as Go's. |
+| `verify_inclusion(index, size, &path, entry, &root)` | Whether the entry is at this index, counted from 0. |
+| `consistent(old_size, size, &path, &old_root, &root)` | Whether the newer log begins with the whole older one. An empty older one tells nothing. |
+| `follow(..)` | [What to do with a new head](#keeping-a-head). |
+| `hashes(text)` | A path from lines of base64. |
+| `root`, `inclusion_path`, `consistency_path` | The other side, for a log that is in memory as `Vec<u8>` entries. |
+| `leaf`, `node` | The two hashes, to build paths from the tiles that a server has. |
+| `note`, `checkpoint`, `tree_head` with a `Verifier` | Several keys, or another kind of signature. You prove what your check means. |
+
+**`entry` is what the log hashed**, to the byte. For Go that is the record with its last line feed.
+
+**Look at what the entry says.** A server can send a true entry about something else.
+
+## Keeping a head
+
+Save the signed head as it came, and hold the next one against it. Otherwise a log can drop or change entries, and you don't notice.
+
+`follow(saved_size, size, &path, &saved_root, &root)` takes the path from the smaller tree to the larger and says:
+
+| | |
+|---|---|
+| `Some(Newer)` | The log grew. Save the new head. |
+| `Some(Older)` | Nothing is wrong, servers keep old answers for hours. **Keep the saved one.** |
+| `Some(Same)` | Nothing changed. |
+| `None` | The path is wrong, or the log changed what it had shown. Fetch the path again. If it stays so, keep both signed heads as evidence. |
+
+Save to a new file and rename it. If the saved head is gone or can't be read, tell the user instead of starting again.
+
+## Guarantees
+
+In a build with proofs, for every input:
+
+- **If `verify_inclusion` says yes** and the root is that of some list of entries, the list has this entry at this index.
+- **If `consistent` says yes** and the newer root is that of some list, the older root is that of the beginning of this list.
+- **If a `Key` gives a head,** the input holds a good Ed25519 signature of this key for exactly the text that size and root are read from.
+- **Paths that treelog makes are accepted** by its own checks.
+- **No input makes a call panic or run for ever,** short of too little memory.
+
+The first two hold unless two different texts among those hashed for them have the same SHA-256. [Each promise and what holds it](docs/guarantees.md).
+
+## Limits
+
+- **It can't know that a log is honest.** A key can sign any root, and two people can get different ones. Compare heads with others for that.
+- **Only plain Ed25519 signatures** (type 1), not those of witnesses, of certificate logs, or ML-DSA-44. Go 1.26.12, 1.27.5 and later also ask for an ML-DSA-44 signature from sum.golang.org, so they check more than the example.
+- **It fetches nothing** and reads no tiles, in which most logs serve their hashes. [fetch.py](examples/go_sum/fetch.py) makes the paths from them.
+- All is held in memory, so limit the size of what you download. A note can have 100 signatures.
+
+**Which one?** In Go, take [golang.org/x/mod/sumdb](https://pkg.go.dev/golang.org/x/mod/sumdb), which also fetches, stores and checks ML-DSA, or [transparency-dev](https://github.com/transparency-dev), which has witnesses too. In Rattle, [rattle-merkle](https://github.com/PraxisGrove/rattle-merkle) has the same tree and sum trees, with the proofs turned off and no signatures.
+
+## Documentation
+
+- [What treelog promises](docs/guarantees.md)
+- [What changed](CHANGELOG.md)
+- [How to report a hole](SECURITY.md)
+- [How to build, prove and test](CONTRIBUTING.md)
+
+## License
+
+MIT, see [LICENSE](LICENSE). The test vectors in `src/vectors.rt` are from transparency-dev/merkle, [Apache-2.0](licenses/transparency-dev-merkle.txt).

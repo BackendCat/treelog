@@ -1,0 +1,12 @@
+Refused: `split`
+A tree of 5 entries would be split after 8.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -34,5 +34,5 @@
+     ensures bounds { (0 < result) × (result < n) }
+ {
+-    let bits = 63 - ((n - 1) as u64).leading_zeros();
++    let bits = 64 - ((n - 1) as u64).leading_zeros();
+     prove! { 2 ^ bits ≡ specs.split n };
+     1usize << bits

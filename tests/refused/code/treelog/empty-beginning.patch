@@ -1,0 +1,12 @@
+Refused: goal returns-then-m-eq0
+A head of size 0 with any root would count as the beginning of a log.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -136,5 +136,5 @@
+     if m > n { return false; }
+     if m == 0 {
+-        return path.len() == 0 && *old == sha256(&[]) && (n != 0 || *old == *new);
++        return path.len() == 0 && (n != 0 || *old == *new);
+     }
+     let Some((a, b)) = sub(m, n, true, old, path) else { return false; };

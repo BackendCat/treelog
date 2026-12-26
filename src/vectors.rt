@@ -4,7 +4,7 @@
 // 6287513ca898db91fa5e4b151c7a4622714dac2c. See docs/guarantees.md.
 // Added tests for changed inputs and boundary conditions.
 
-use super::{consistency_path, inclusion_path, consistent, inclusion, root, verify_inclusion, leaf};
+use super::{Step, consistency_path, follow, inclusion_path, consistent, inclusion, root, verify_inclusion, leaf};
 
 const R0: [u8; 32] = *b"\xe3\xb0\xc4\x42\x98\xfc\x1c\x14\x9a\xfb\xf4\xc8\x99\x6f\xb9\x24\x27\xae\x41\xe4\x64\x9b\x93\x4c\xa4\x95\x99\x1b\x78\x52\xb8\x55";
 const R1: [u8; 32] = *b"\x6e\x34\x0b\x9c\xff\xb3\x7a\x98\x9c\xa5\x44\xe6\xbb\x78\x0a\x2c\x78\x90\x1d\x3f\xb3\x37\x38\x76\x85\x11\xa3\x06\x17\xaf\xa0\x1d";
@@ -240,5 +240,20 @@ fn full_width() -> u8 {
     if inclusion(usize::MAX - 1, usize::MAX, &hashes[..63], b"").is_none() { return 3; }
     if inclusion(usize::MAX - 1, usize::MAX, &hashes, b"").is_some() { return 4; }
     if inclusion(usize::MAX, usize::MAX, &hashes, b"").is_some() { return 5; }
+    0
+}
+
+#[test]
+fn following() -> u8 {
+    let xs = sample();
+    let Some(path) = consistency_path(3, &xs) else { return 1; };
+    if !matches!(follow(3, 8, &path, &R3, &R8), Some(Step::Newer)) { return 2; }
+    if !matches!(follow(8, 3, &path, &R8, &R3), Some(Step::Older)) { return 3; }
+    if !matches!(follow(8, 8, &[], &R8, &R8), Some(Step::Same)) { return 4; }
+    if follow(8, 8, &[], &R8, &R7).is_some() { return 5; }
+    if follow(3, 8, &path, &R4, &R8).is_some() { return 6; }
+    if follow(8, 3, &path, &R8, &R4).is_some() { return 7; }
+    if follow(3, 8, &[], &R3, &R8).is_some() { return 8; }
+    if !matches!(follow(0, 8, &[], &R0, &R8), Some(Step::Newer)) { return 9; }
     0
 }

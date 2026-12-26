@@ -1,0 +1,11 @@
+Refused: known.args.origin.now = grind with_lists
+The checkpoint of another log with the same key is taken.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -223,5 +223,4 @@
+     let Some((body, keys)) = open(v, raw, true) else { return None; };
+     let Some(h) = head(body) else { return None; };
+-    if h.0 != origin { return None; }
+     if !has(&keys, log_key) { return None; }
+     Some(Checkpoint { body, origin: h.0, size: h.1, root: h.2, extensions: h.3, keys })

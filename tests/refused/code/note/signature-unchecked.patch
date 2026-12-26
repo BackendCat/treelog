@@ -1,0 +1,12 @@
+Refused: result ≡ check self.now key.now body.now sig.now
+Any 64 bytes are a signature.
+
+--- a/src/key.rt
++++ b/src/key.rt
+@@ -74,5 +74,5 @@
+     fn verify(&self, _key: &[u8], body: &[u8], sig: &[u8]) -> bool {
+         let Some(sig) = sig.as_array::<64>() else { return false; };
+-        ed25519::verify(&self.public, body, sig)
++        true
+     }
+ }

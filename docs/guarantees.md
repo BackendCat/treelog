@@ -1,162 +1,88 @@
-# What a successful call means
+# What treelog promises
 
-## The tree
+About version 0.1.0. *Proof*: AnTT checked the contract or theorem that is named, for every input, in a build with proofs. Theorems are in `specs/` and `note/specs/`, contracts in `src/lib.rt`, `note/src/lib.rt` and `note/src/key.rt`. *Tests* are functions in `src/vectors.rt` and `note/src/tests.rt`, or files in `tests/`.
 
-The input is an ordered list of byte strings. Use the exact log entry
-encoding for your protocol. Each sibling and root is a 32-byte array.
-The definition follows [RFC 6962 section 2.1](https://www.rfc-editor.org/rfc/rfc6962#section-2.1)
-and [RFC 9162 section 2.1](https://www.rfc-editor.org/rfc/rfc9162#section-2.1)
-with SHA-256 from passhash. The tags below are single bytes.
+**The proofs say what a yes means, and hardly ever that it comes.** A program that refuses every note keeps the proofs about notes. That good ones are taken is tested.
 
-* MTH of the empty list is SHA-256 of the empty byte string.
-* MTH of one entry is SHA-256 of 0x00 followed by that entry.
-* For n > 1, let k be the largest power of two strictly below n.
-  Split at k. Hash 0x01 followed by the left root and then the right root.
+## Promises
 
-[Tree](../specs/Tree.antt) defines this recursion. [The instance](../specs/Lib.antt)
-uses k = 2^floor(log2(n - 1)). The code gets the highest set bit with
-`leading_zeros`. The proof establishes 0 < k < n <= 2k. The fuel argument
-in the definitions only controls recursion. [Root.stable](../specs/Root.antt)
-shows that every fuel greater than the list length gives the same root.
-The runtime API has no fuel parameter.
+**Know that an entry is in the log**
 
-## Inclusion
+| Promise | Held by | Where |
+|---|---|---|
+| If `verify_inclusion` says yes, and the root is the one of a list of that size, the list has this entry at this index. Unless [SHA-256 fails](#what-we-rely-on) | proof | `Inclusion.included` |
+| A path that `inclusion_path` makes is accepted, for each entry | proof | `Generate.check-path` |
+| `verify_inclusion` says yes exactly if the steps of RFC 6962 lead from the entry to the root | proof | `Inclusion.sound`, `complete` |
+| An index outside the tree, a path too short or too long, and a changed entry are refused | proof; tests | `specs.inclusion`; `inclusion_1` to `inclusion_4`, `boundaries`, `full_width` |
+| An inner hash can't pass for an entry | proof, since entries are hashed behind a 0 and inner nodes behind a 1 | `leaf`, `node`, `Tree.pinned` |
 
-`inclusion_path(i, entries)` returns None for i >= n. Otherwise it returns
-the sibling roots from the leaf upwards. PATH recurses into the side
-containing i, then appends the other root. Indices start at zero.
+**Know that the log only grew**
 
-`inclusion(i, n, path, entry)` reconstructs a candidate root.
-`verify_inclusion` compares it to a supplied root. At each split, the
-highest relevant bit decides which side contains i. A right step subtracts
-k from both i and n. The recursion takes the last sibling first, then
-hashes on return, from the leaf up. A singleton needs no siblings.
-An out-of-range index or a short or long proof fails.
+| Promise | Held by | Where |
+|---|---|---|
+| If `consistent` says yes, and the newer root is the one of a list of that size, the older root is the one of the beginning of this list. Unless SHA-256 fails | proof | `Prefix.old-root` |
+| If both roots are of lists, the older list is the beginning of the newer | proof | `Prefix.append-only` |
+| A path that `consistency_path` makes is accepted, for each beginning, also the empty one and the whole | proof | `Generate.check-prefix` |
+| `follow` says `Older` for a smaller log, so that a program doesn't save it | proof | `follow` |
+| `follow` says `None` only if `consistent` refuses, from the smaller to the larger | proof | `follow` |
 
-[Generate.check-path](../specs/Generate.antt) proves the path for each
-entry reconstructs MTH of the input list. [Inclusion.sound and complete](../specs/Inclusion.antt)
-relate the verifier to the recursive relation Climbs in both directions.
-For a list D of length n with the supplied root, `Inclusion.included`
-and `Tree.pinned` give the following implication under the local hash
-condition below.
+**Know who signed a head**
 
-    verify_inclusion(i, n, path, entry, root(D)) = true
-      implies get_elem?(D, i) = Some(entry)
+| Promise | Held by | Where |
+|---|---|---|
+| If a `Key` gives a head, a line of the input has its name and id and a signature that Ed25519 accepts for this key and the exact signed text | proof | `Key::checkpoint`, `Key::tree_head` (`SignedWith`) |
+| `size`, `root` and `extensions` are what the signed text says, and nothing of the text is left over | proof | `Head` |
+| The first line is the one that was asked for | proof | the same |
+| A key is only read if it is of Ed25519 and its id belongs to its name and bytes | proof | `Key::read` (`KeyText`) |
+| Good signatures of others change nothing. Two known names for one key count once | proof | `Signers.signers` |
+| One bad signature with the name and id of a known key refuses the note | proof | `tally` |
+| A size has one spelling, and one from 2^64 on is refused | proof | `Decimal` |
+| What logs publish is read: the example of the standard, heads of sum.golang.org with two signatures, of Rekor v2 with a witness | tests | `published_key`, `rekor`, `tests/example.py` |
+| It answers as Go does, on the same text | tests, [with these exceptions](#beside-go) | `tests/judge` |
 
-## Consistency
+**Every call**
 
-`consistency_path(m, entries)` returns None for m > n. SUBPROOF descends
-into the left tree for m <= k, appending the right root. Otherwise it
-descends into the right tree for m - k and appends the left root. In the
-second case the left child is shared by the old and new trees. At the
-boundary m = n, use the old root if still known. Otherwise the proof
-supplies the subtree root. The verifier checks both reconstructed roots
-and consumes the entire proof.
+| Promise | Held by | Where |
+|---|---|---|
+| No input makes it panic or run for ever. Not if memory runs out | proof | `#![total]` |
+| It opens, prints and sends nothing | proof | `#![total]`, and nothing is `#[unconfined]` |
+| A note with many signatures costs little: more than 100 are refused | tests | `too_many_signatures` |
 
-Equal sizes require equal roots and an empty path. The extension to m = 0
-requires an empty path and the defined empty root for the old tree.
-For n > 0 this case alone says nothing about the new root.
+## Together
 
-`Generate.check-prefix` proves acceptance for every prefix, including
-zero and n. It and `check-path` need no assumption about hash collisions.
-For any new log Y of size n, [Prefix.old-root](../specs/Prefix.antt)
-proves the first statement below. For any old log X of size m,
-`Prefix.append-only` also proves the second. Both use the local condition.
+| Promise | Held by | Where |
+|---|---|---|
+| Size and root are used from one and the same signed head | nothing: keep the `Checkpoint` whole. With a size from elsewhere a yes means nothing | |
+| A head that was saved as it came is read again by the same key | proof, since a call depends on nothing else | |
+| After the log changes its key, the saved head needs the old one | not promised: keep the old key until a head of the new one was held against the saved head | |
+| Each head that `follow` calls `Newer` keeps all that the ones before had | proof for each step. Nobody wrote the theorem about many steps | `Prefix.append-only` |
 
-    consistent(m, n, path, a, root(Y)) = true
-      implies m <= n and a = root(take(m, Y))
+## Beside Go
 
-    consistent(m, n, path, root(X), root(Y)) = true
-      implies X = take(m, Y)
+`tests/judge` asks treelog and golang.org/x/mod 0.44.0 the same questions. What treelog takes, Go takes. Go also takes:
 
-A pair of arbitrary digests cannot supply the entries of a log. For
-example, two equal nonempty sizes and equal digest bytes need no proof
-nodes. The first implication requires only a realization of the newer
-log. The second identifies the actual entries of both logs.
+- unused bits in base64 that aren't zero, and capital letters in the id of a key. The standard forbids both.
+- a tree without entries that has another root than the one of RFC 6962, and an empty line behind the root.
+- a repeated signature line of one key, without checking the second.
+- the ML-DSA-44 signatures of sum.golang.org, which treelog passes over.
 
-## Local hash condition
+Only treelog takes sizes from 2^63 to 2^64 - 1.
 
-`Apart` says that if two inputs in a set called Seen have equal SHA-256
-digests, those inputs are equal. It suffices to include the texts hashed
-by the logs in the statement and by this verification. `TreeSeen` covers
-the logs. For inclusion add the tagged entry and the node texts in
-`PathSeen`. For consistency add the node texts in `Prefix.Trace`. Sibling
-digests need no supplied preimages. `Wide` expresses the 32-byte array
-shape enforced by the interface. A false entry or changed prefix accepted
-against the stated logs would require different texts with the same
-digest among those inputs. No global injectivity claim is made.
+## What we rely on
 
-## Notes and checkpoints
+- **SHA-256**, in this sense: among the texts that were hashed for the statement, no two different ones have the same hash. These are the texts of the tree and of the path, and the theorems name them (`Apart`, `TreeSeen`, `PathSeen`, `Trace`). A theorem can't say "SHA-256 has no collisions", since that is false. If somebody finds one, an entry can be swapped for another.
+- **That nobody can forge an Ed25519 signature.** Proved is only that the equation of RFC 8032 holds. If the key of the log leaks, any head can be signed.
+- **The definitions:** `root_of` in [Tree.antt](../specs/Tree.antt), `rfc` in [Lib.antt](../specs/Lib.antt), and `Signed`, `Head` and `KeyText` in [note/specs/Lib.antt](../note/specs/Lib.antt). Then `Accepts` in [ratchet](https://github.com/BackendCat/ratchet), and SHA-256 in [passhash](https://github.com/BackendCat/passhash).
+- **AnTT and Rattle's compiler.** Its [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) lists what is trusted.
+- **The key that you put in.** Take it from the source of the client, not from the server that you check.
 
-The formats are [C2SP signed-note](https://c2sp.org/signed-note),
-[tlog-checkpoint](https://c2sp.org/tlog-checkpoint) and the origin rule
-in [tlog-cosignature](https://c2sp.org/tlog-cosignature).
+## What we do not promise
 
-* `note(v, raw)` returns the exact signed bytes and a nonempty list of keys.
-  The signed text is UTF-8. Below U+0020 only LF is allowed. The last
-  blank line separates the signatures. The LF ending the text stays in
-  the signed bytes. Each signature line contains U+2014, space, a nonempty
-  key name, space, canonical padded standard base64 and LF. Names exclude
-  Unicode whitespace and plus. The decoded bytes start with the four-byte
-  key ID in wire order. Malformed lines fail even for unknown signers.
-* `checkpoint(v, raw, origin, log_key)` requires the exact configured
-  origin and a verified signature by the configured full key. The origin
-  follows the name rule and has at most 255 bytes. A repeated pair of
-  name and ID fails, including for unknown keys.
-* `tree_head(v, raw, header, log_key)` handles a protocol with a literal
-  header, such as `go.sum database tree`. It uses the general note rules
-  for duplicates and permits spaces in the header. Select the format from
-  trusted configuration. Do not retry failed checkpoints as legacy heads.
-
-Both head readers return the body, a tuple of header, size, digest and
-extension bytes, and the signer keys. Size is canonical decimal in
-0 through 2^64 - 1. The root is canonical base64 of 32 bytes. Size zero
-requires the empty root. All extension lines must be nonempty and end in
-LF. Keep them opaque unless their meaning and signature coverage are known.
-
-[Signed, Verified and Head](../note/specs/Lib.antt) describe successful
-results. The original input equals the returned text, one LF and the
-canonical lines of the signatures used in the tally. The returned fields
-reconstruct the signed body exactly. [Signers.signers](../note/specs/Signers.antt)
-proves distinctness and membership in both directions. A key appears
-exactly once if a signature line resolves to it and verifies on the
-returned text. An unknown pair is ignored. A bad signature for a known
-pair rejects the whole note, even after a good signature from that key.
-These are soundness guarantees. There is no general theorem that every
-well-formed wire input with acceptable signatures is accepted.
-
-## Caller responsibilities
-
-Use a trusted, unambiguous mapping from the pair of name and ID to a
-canonical full key. Aliases must return identical key bytes. Four bytes
-of ID alone do not identify a trusted key. The supplied signature checker
-receives the key, the exact text and the signature after the ID. Its
-correctness is a parameter. Require an algorithm that covers the whole
-text for the log key. Some witness schemes omit extensions. No witness
-threshold, algorithm selection or key distribution is built in.
-
-Authenticate both sizes and roots. Check consistency against a durable
-prior checkpoint for the same log. A single view cannot show whether
-other readers saw a different history. The library cannot establish
-freshness, availability, or the meaning of an entry. Bound untrusted
-input sizes before allocation. The note reader stores signatures and
-uses linear searches for duplicates, with quadratic worst-case work in
-the signature count. Allow at least 16 signatures for C2SP use. The
-proofs assume the Rattle runtime and available resources.
-
-## Reproducible checks
-
-[Tree tests](../src/vectors.rt) adapt the Apache-2.0 vectors from
-[transparency-dev/merkle](https://github.com/transparency-dev/merkle/tree/6287513ca898db91fa5e4b151c7a4622714dac2c).
-The leaf inputs come from `testonly/constants.go`. The expected roots
-and hashes come from `cmd/proofgen/main.go`, `rfc6962/rfc6962_test.go`
-and the inclusion and consistency happy-path JSON files 1 through 4
-under `testdata`. The generated paths are compared byte for byte.
-See the [upstream license](../licenses/transparency-dev-merkle.txt).
-[Note tests](../note/src/tests.rt) use a synthetic signature predicate.
-
-Related Rattle work includes [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds)
-for folding given directions and [PraxisGrove/rattle-merkle](https://github.com/PraxisGrove/rattle-merkle)
-for proof generation and sum trees. This package derives directions from
-position and size and proves statements about entries, prefixes and
-signed bytes.
+- **That the root of a signed head belongs to any list.** A log can sign 32 random bytes. Then no path leads there, as far as SHA-256 holds, but nobody can prove it to you.
+- **That others see the same log.** Compare heads with them, or use witnesses, which treelog doesn't check.
+- **That a head is new.** A server can send an old one for ever. A head has no time in it. Alert when the size stays the same for too long.
+- **That the entry is about what you asked.** Read it. The example does.
+- **A reason for a no.** Each call says only `None` or `false`.
+- **That every note that the standard allows is taken.** Known: not with more than 100 signatures, and not if a second good signature repeats name and id in a checkpoint, which the standard forbids.
+- **What a `Verifier` of your own means.** The proofs then speak of the check that you wrote down. `Key` is the only one here.
+- **A bound on memory.** Notes, paths and entries are copied. Limit them before you call.
