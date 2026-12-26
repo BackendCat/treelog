@@ -129,8 +129,8 @@ Keep the Boolean checks or use [the same arguments with a verdict](docs/stable.m
 | Call | |
 |---|---|
 | `Key::read(b"name+id+key")` | The key of a log, in the text that the log publishes. Only Ed25519. `Key::new(name, &bytes)` takes 32 raw bytes. |
-| `key.checkpoint(raw)` | A signed head whose first line is the name of the key, as in Sigstore's Rekor v2. Gives `size`, `root`, `extensions` and more. |
-| `key.tree_head(raw, first_line)` | The same for a log with another first line, such as Go's. |
+| `key.checkpoint(raw)` | A signed head with the key name as origin, as in Rekor v2. |
+| `key.tree_head(raw, first_line)` | For other headers such as Go's. Skips origin rules and allows repeated signer name and ID pairs. |
 | `verify_inclusion(index, size, &path, entry, &root)` | Whether the entry is at this index, counted from 0. |
 | `consistent(old_size, size, &path, &old_root, &root)` | Whether the newer log begins with the whole older one. An empty older one tells nothing. |
 | `check_inclusion`, `check_consistency` | Distinguish a bad index, size order or path length from a root mismatch. |
