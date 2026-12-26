@@ -3,10 +3,7 @@
 Does a Go module checksum from a proxy match the public log?
 `treelog` checks that a signed transparency log contains the record and still has its earlier entries.
 
-Use the Rattle library with `bazel_dep(name = "treelog")` and the
-[overrides and caller](docs/first-use.md). With `verify_inclusion`, dropping the final newline fails the check.
-In that project, `bazel build //:check && "$PWD/bazel-bin/check"` prints `retain final newline`.
-Check [what can change](docs/guarantees.md#using-another-release) before updating.
+To use it in your own Rattle project, copy the [complete example](docs/first-use.md) and build it. Before you move to a newer version, read [what can change](docs/guarantees.md#using-another-release).
 
 This [Rattle](https://github.com/anthropics/rattle) library checks signatures on log heads. In a proved build, if inclusion passes, any list with that size and root has those bytes at that index, barring a SHA-256 collision.
 
