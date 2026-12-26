@@ -46,10 +46,10 @@ fn assess(index: usize, record: &[u8], request: &[u8], then: &Checkpoint<'_>, no
     }
 {
     if !consistent(then.size, now.size, consistency, &then.root, &now.root) {
-        return Some("the log changed or lost older entries");
+        return Some("could not verify consistency between the two heads");
     }
     if !verify_inclusion(index, now.size, inclusion, record, &now.root) {
-        return Some("the record isn't in the log");
+        return Some("could not verify inclusion of the record");
     }
     let mut wanted = Vec::new();
     for &b in request {

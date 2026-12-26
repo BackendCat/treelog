@@ -5,7 +5,7 @@ Is a Go module checksum record in the public log?
 
 **The example checks only the Ed25519 signature.** It skips the ML-DSA-44 signature that newer Go versions also require. Use Go to check a module download. For your own log, get the key from a trusted source and check the signed head before using its root.
 
-To use it in your own Rattle project, copy the [complete example](docs/first-use.md) and build it. Before you move to a newer version, read [what can change](docs/guarantees.md#using-another-release).
+To use it in your own Rattle project, copy the [complete example](docs/first-use.md) and build it. Before you move to a newer version, read [the 1.x contract](docs/stable.md).
 
 In a proved [Rattle](https://github.com/anthropics/rattle) build, a successful inclusion check means that every list with the given size and root has the exact entry at the given index, barring a SHA-256 collision.
 
@@ -81,8 +81,8 @@ A tile alone says nothing about the entry. If you require witness signatures, ch
 You need x86-64 Linux with AVX2, a C compiler, Git, curl, tar, zstd, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. These lines fetch it and the example, and check the answer from above:
 
 ```sh
-curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.2.tar.gz | tar -xz &&
-  cd treelog-0.1.2 && mkdir -p .cache/upstream &&
+curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v1.0.0.tar.gz | tar -xz &&
+  cd treelog-1.0.0 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
   tar --zstd -xC .cache/upstream &&
   bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 "$PWD/examples/go_sum/data"
@@ -97,14 +97,14 @@ bazel_dep(name = "treelog")
 git_override(
     module_name = "treelog",
     remote = "https://github.com/BackendCat/treelog.git",
-    tag = "v0.1.2",
+    tag = "v1.0.0",
 )
 
 bazel_dep(name = "passhash")
 git_override(
     module_name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.3.0",
+    tag = "v1.0.0",
 )
 
 bazel_dep(name = "ratchet")
@@ -125,7 +125,7 @@ Then put `"@treelog//:treelog"` and `"@treelog//note:treelog_note"` in the `deps
 
 ## Calls
 
-A failed check returns `None` or `false`. Neither tells you whether the path is malformed or the root differs.
+Keep the Boolean checks or use [the same arguments with a verdict](docs/stable.md#checking-a-path). Only `Verdict::Valid` accepts.
 
 | Call | |
 |---|---|
@@ -134,6 +134,7 @@ A failed check returns `None` or `false`. Neither tells you whether the path is 
 | `key.tree_head(raw, first_line)` | The same for a log with another first line, such as Go's. |
 | `verify_inclusion(index, size, &path, entry, &root)` | Whether the entry is at this index, counted from 0. |
 | `consistent(old_size, size, &path, &old_root, &root)` | Whether the newer log begins with the whole older one. An empty older one tells nothing. |
+| `check_inclusion`, `check_consistency` | Distinguish a bad index, size order or path length from a root mismatch. |
 | `follow(..)` | [What to do with a new head](#keeping-a-head). |
 | `hashes(text)` | A path from lines of base64. |
 | `root`, `inclusion_path`, `consistency_path` | Compute the root and both paths from a log held in memory as `Vec<u8>` entries. |
@@ -154,10 +155,10 @@ Save the signed head unchanged and compare each new signed head with it. Otherwi
 |---|---|
 | `Some(Newer)` | The log grew. Save the new head. |
 | `Some(Older)` | The server sent an earlier, consistent head. **Keep the saved one.** |
-| `Some(Same)` | Nothing changed. |
+| `Some(Same)` | Size and root match. Signatures and extensions can differ. Keep the saved head. |
 | `None` | The path is wrong, or the log changed what it had shown. Fetch the path again. If the check fails again, keep both signed heads as evidence. |
 
-A consistent head can still be stale. Alert the user if the log stops growing. When the log changes keys, keep the old key until you have checked the saved head against one signed with the new key.
+A consistent head can still be stale. Alert the user if the log stops growing. When the log changes keys, verify the new public key independently. Keep the old public key while any saved head still needs it.
 
 Save to a new file and rename it. If the saved head is gone or can't be read, tell the user instead of starting again.
 

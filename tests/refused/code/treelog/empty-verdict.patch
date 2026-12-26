@@ -1,0 +1,12 @@
+Refused: goal returns-then-len-ne0-clause-empty,
+An extra sibling from an empty tree would be reported as a hash mismatch.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -155,5 +155,5 @@
+     if m > n { return Verdict::BadPath; }
+     if m == 0 {
+-        if path.len() != 0 { return Verdict::BadPath; }
++        if path.len() != 0 { return Verdict::RootMismatch; }
+         if *old != sha256(&[]) || (n == 0 && *old != *new) { return Verdict::RootMismatch; }
+         return Verdict::Valid;

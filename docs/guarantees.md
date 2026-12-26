@@ -1,6 +1,6 @@
 # What treelog promises
 
-About version 0.1.2. *Proof*: AnTT checked the contract or theorem that is named, for every input, in a build with proofs. Theorems are in `specs/` and `note/specs/`, contracts in `src/lib.rt`, `note/src/lib.rt` and `note/src/key.rt`. *Tests* are functions in `src/vectors.rt` and `note/src/tests.rt`, or files in `tests/`.
+About version 1.0.0. *Proof*: AnTT checked the contract or theorem that is named, for every input, in a build with proofs. Theorems are in `specs/` and `note/specs/`, contracts in `src/lib.rt`, `note/src/lib.rt` and `note/src/key.rt`. *Tests* are functions in `src/vectors.rt` and `note/src/tests.rt`, or files in `tests/`.
 
 **The proofs say what a yes means, and hardly ever that it comes.** A program that refuses every note keeps the proofs about notes. That good ones are taken is tested.
 
@@ -71,7 +71,7 @@ to the printer could still give a misleading success.
 |---|---|---|
 | The caller keeps each signed size and root together | caller responsibility for the library, tested for the example up to `assess` | `Checkpoint` |
 | A head that was saved as it came is read again by the same key | proof, since a call depends on nothing else | |
-| After the log changes its key, the saved head needs the old one | not promised: keep the old key until a head of the new one was held against the saved head | |
+| After the log changes its key, the saved head needs the old one | caller responsibility. Keep every public key needed to verify a retained head | |
 | For two actual trees of the stated sizes under the hash assumption below, a `Newer` step of `follow` keeps the previous entries | proof for each step. Nobody wrote the theorem about many steps | `Prefix.append-only` |
 
 ## Beside Go
@@ -99,14 +99,12 @@ Only treelog takes sizes from 2^63 to 2^64 - 1.
 - **That others see the same log.** Compare heads with them, or use witnesses, which treelog doesn't check.
 - **That a head is new.** A server can send an old one for ever. A head has no time in it. Alert when the size stays the same for too long.
 - **That the entry is about what you asked.** Read it. The example checks its prefix.
-- **A reason for a no.** Each call says only `None` or `false`.
+- **A diagnosis of who is wrong.** The [path checks](stable.md) distinguish shape and root failures.
 - **That every note that the standard allows is taken.** Known: not with more than 100 signatures, and not if a second good signature repeats name and id in a checkpoint, which the standard forbids.
 - **What a `Verifier` of your own means.** The proofs then speak of the check that you wrote down. `Key` is the only one here.
 - **A bound on memory.** Notes, paths and entries are copied. Limit them before you call.
 
 ## Using another release
 
-The [caller](first-use.md) pins v0.1.2. Within 0.x, public types, error cases
-and proof imports may change between minor releases. Rebuild the caller
-and its proofs before upgrading. Check any file compatibility promises
-separately.
+The [1.x contract](stable.md) lists the calls, proof imports and stored
+formats that stay compatible. The [caller](first-use.md) pins v1.0.0.

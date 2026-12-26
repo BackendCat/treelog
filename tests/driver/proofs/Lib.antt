@@ -1,1 +1,55 @@
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.treelog.specs.Inclusion use included
+from Rattle.treelog.specs.Prefix use append-only, old-root
+from Rattle.treelog.specs.Generate use check-path, check-prefix
+from Rattle.treelog_note.specs use SignedWith, Head, KeyText
+
+-- Check the types a downstream proof uses.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use true, false, cond, eqb, Some
+from Rattle.treelog.specs use rfc, Bytes, Path, inclusion, Consistent
+from Rattle.treelog.specs.Tree use root_of, Climbs, PathSeen, TreeSeen, Apart, leaf
+from Rattle.treelog.specs.Inclusion use Wide
+from Rattle.treelog.specs.Prefix use Log, Trace
+from Rattle.treelog.specs.Generate use route, mth
+from native.List use get_elem?, length, take
+from std.List use [], reverse, ◌∷◌
+from std.Path use ◌≡◌
+
+use-included : (f i : ℕ) (entries path : Path) (entry : Bytes) →
+    length entries ≤ f → Wide (reverse path) →
+    inclusion i (length entries) path entry ≡ Some (root_of rfc f entries) →
+    (c : Climbs rfc f i (length entries) (reverse path) (leaf rfc entry) (root_of rfc f entries)) ×
+    ((Seen : Bytes → Type 0) → Apart rfc Seen → TreeSeen Seen rfc f entries →
+      Seen (0 ∷ entry) →
+      PathSeen Seen rfc f i (length entries) (reverse path) (leaf rfc entry) (root_of rfc f entries) c →
+      get_elem? entries i ≡ Some entry)
+use-included = included
+
+use-old-root : (S : Bytes → Type 0) → Apart rfc S → (g m n : ℕ) (ys : Path) (a b : Bytes)
+    (path : Path) → Log S g n ys b → Wide (reverse path) →
+    Consistent m n path a b → Trace S m n true a (reverse path) → a ≡ mth (take m ys)
+use-old-root = old-root
+
+use-append-only : (S : Bytes → Type 0) → Apart rfc S → (f g m n : ℕ) (xs ys : Path) (a b : Bytes)
+    (path : Path) → Log S f m xs a → Log S g n ys b → Wide (reverse path) →
+    Consistent m n path a b → Trace S m n true a (reverse path) → xs ≡ take m ys
+use-append-only = append-only
+
+use-check-path : (f i : ℕ) (xs : Path) (e : Bytes) → length xs < f → i < length xs →
+    get_elem? xs i ≡ Some e →
+    inclusion i (length xs) (route f false true (i + 1) xs) e ≡ Some (mth xs)
+use-check-path = check-path
+
+use-check-prefix : (f m : ℕ) (xs : Path) → length xs < f → m ≤ length xs →
+    Consistent m (length xs) (cond (eqb m 0) [] (route f true true m xs)) (mth (take m xs)) (mth xs)
+use-check-prefix = check-prefix
+
+use-SignedWith : (name id public raw body : Bytes) → Type 0
+use-SignedWith = SignedWith
+
+use-Head : Bytes → Bytes → ℕ → Bytes → Bytes → Type 0
+use-Head = Head
+
+use-KeyText : (text name id public : Bytes) → Type 0
+use-KeyText = KeyText

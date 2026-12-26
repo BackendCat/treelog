@@ -1,0 +1,12 @@
+Refused: goal returns-else-inclusion-clause-shape,
+An impossible index would be reported as a hash mismatch.
+
+--- a/src/lib.rt
++++ b/src/lib.rt
+@@ -176,5 +176,5 @@
+     ensures shape { (result ≡ types.BadPath) ↔ (specs.inclusion i n path.now entry.now ≡ None) }
+ {
+-    let Some(found) = inclusion(i, n, path, entry) else { return Verdict::BadPath; };
++    let Some(found) = inclusion(i, n, path, entry) else { return Verdict::RootMismatch; };
+     if found == *expected { Verdict::Valid } else { Verdict::RootMismatch }
+ }

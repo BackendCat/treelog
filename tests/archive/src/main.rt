@@ -1,0 +1,32 @@
+#![targets("x86_64-linux")]
+
+use treelog::{root, inclusion_path, consistency_path};
+
+fn hex(all: &[u8]) -> String {
+    let mut text = String::new();
+    for byte in all { text.push_str(&format!("{byte:02x}")); }
+    text
+}
+
+fn path(all: &[[u8; 32]]) -> String {
+    let mut text = String::new();
+    for hash in all { text.push_str(&hex(hash)); }
+    text
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut items = Vec::new();
+    items.push((*b"first").to_vec());
+    items.push((*b"entry\n").to_vec());
+    items.push((*b"third").to_vec());
+    let old = hex(&root(&items));
+    items.push((*b"fourth").to_vec());
+    items.push((*b"fifth").to_vec());
+    let new = hex(&root(&items));
+    let Some(a) = inclusion_path(1, &items) else { return 1; };
+    let Some(b) = consistency_path(3, &items) else { return 1; };
+    println!("inclusion 1 5 {} {} {new}", path(&a), hex(b"entry\n"));
+    println!("consistent 3 5 {} {old} {new}", path(&b));
+    0
+}

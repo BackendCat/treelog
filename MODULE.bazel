@@ -2,7 +2,7 @@
 
 module(
     name = "treelog",
-    version = "0.1.2",
+    version = "1.0.0",
 )
 
 bazel_dep(name = "rattle")
@@ -16,7 +16,7 @@ bazel_dep(name = "passhash")
 git_override(
     module_name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.3.0",
+    tag = "v1.0.0",
 )
 
 # Ed25519 and base64.

@@ -1,12 +1,12 @@
-Refused: goal returns-then-m-eq0
+Refused: goal returns-then-m-eq0-clause-valid,
 A head of size 0 with any root would count as the beginning of a log.
 
 --- a/src/lib.rt
 +++ b/src/lib.rt
-@@ -136,5 +136,5 @@
-     if m > n { return false; }
+@@ -156,5 +156,5 @@
      if m == 0 {
--        return path.len() == 0 && *old == sha256(&[]) && (n != 0 || *old == *new);
-+        return path.len() == 0 && (n != 0 || *old == *new);
+         if path.len() != 0 { return Verdict::BadPath; }
+-        if *old != sha256(&[]) || (n == 0 && *old != *new) { return Verdict::RootMismatch; }
++        if n == 0 && *old != *new { return Verdict::RootMismatch; }
+         return Verdict::Valid;
      }
-     let Some((a, b)) = sub(m, n, true, old, path) else { return false; };

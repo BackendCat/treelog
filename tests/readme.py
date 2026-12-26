@@ -17,4 +17,10 @@ for name, first, last, shown in blocks:
 output = re.search(r'GOOD = """\\\n(.*?)"""', (root / "tests/example.py").read_text(), re.DOTALL)[1]
 if output not in readme:
     sys.exit("README.md shows another output than the example has")
+module = (root / "MODULE.bazel").read_text()
+version = re.search(r'version = "(.*?)"', module)[1]
+tags = [version] + re.findall(r'tag = "v(.*?)"', module)
+for text in (readme, (root / "docs/first-use.md").read_text()):
+    assert re.findall(r'tag = "v(.*?)"', text) == tags
+assert f'/tags/v{version}.tar.gz' in readme and f'cd treelog-{version} ' in readme
 print("README.md shows its example and the output as they are")

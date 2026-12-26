@@ -1,6 +1,6 @@
 # Check the bytes of a mirror record
 
-This caller uses the public treelog tag `v0.1.2`. The first index is zero. A one-entry tree needs no siblings. The 32-byte root here comes from a known line. In service, authenticate the checkpoint first. A false result alone cannot tell you whether the path or the entry is wrong.
+This caller uses treelog `v1.0.0`. The first index is zero. A one-entry tree needs no siblings. The 32-byte root here comes from a known line. In service, authenticate the checkpoint first. A false result alone cannot tell you whether the path or the entry is wrong.
 
 Start in an empty directory on x86-64 Linux with AVX2. Use Bash, Git, GCC, Python 3, curl,
 GNU tar, zstd, sha256sum and Bazelisk installed as `bazel`. The compiler
@@ -30,14 +30,14 @@ bazel_dep(name = "treelog")
 git_override(
     module_name = "treelog",
     remote = "https://github.com/BackendCat/treelog.git",
-    tag = "v0.1.2",
+    tag = "v1.0.0",
 )
 
 bazel_dep(name = "passhash")
 git_override(
     module_name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.3.0",
+    tag = "v1.0.0",
 )
 
 bazel_dep(name = "ratchet")

@@ -1,12 +1,12 @@
-Refused: goal returns, line
+Refused: goal returns-clause-valid,
 A proof would be taken for any newer root.
 
 --- a/src/lib.rt
 +++ b/src/lib.rt
-@@ -139,5 +139,5 @@
+@@ -160,5 +160,5 @@
      }
-     let Some((a, b)) = sub(m, n, true, old, path) else { return false; };
--    a == *old && b == *new
-+    a == *old
+     let Some((a, b)) = sub(m, n, true, old, path) else { return Verdict::BadPath; };
+-    if a == *old && b == *new { Verdict::Valid } else { Verdict::RootMismatch }
++    if a == *old { Verdict::Valid } else { Verdict::RootMismatch }
  }
  

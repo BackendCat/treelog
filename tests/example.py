@@ -34,6 +34,12 @@ assert run({"lookup": equal, "consistency": None}) == (1, "")
 assert run({"lookup": equal, "consistency": b""}) == (
     0, GOOD.split("Its first")[0] + "Both heads cover the same entries.\n"
 )
+for module in ("github.com/google/uuid@v1.5.0", "github.com/google/uui", "github.com/google/uuid@v1.6.0/go.mod", ""):
+    assert run({}, module) == (1, ""), module
+assert run({"latest": files["lookup"].split(b"\n\n", 1)[1]})[0] == 1, "an older head with proofs for a newer one"
+for name in files:
+    assert run({name: None}) == (1, ""), name
+    assert run({name: b""}) == (1, ""), name
 count = passed = 0
 for name, content in files.items():
     # The second signature, of ML-DSA, is of a key that the example doesn't know.
@@ -49,8 +55,4 @@ for name, content in files.items():
                 passed += 1
             else:
                 assert (status, out) == (1, ""), (name, at, flip, status, out)
-for module in ("github.com/google/uuid@v1.5.0", "github.com/google/uui", "github.com/google/uuid@v1.6.0/go.mod", ""):
-    assert run({}, module) == (1, ""), module
-assert run({"latest": files["lookup"].split(b"\n\n", 1)[1]})[0] == 1, "an older head with proofs for a newer one"
-assert run({"lookup": b""})[0] == 1
 print(f"{count} changes of one byte: {count - passed} refused, and {passed} in the signature of the other key change nothing")

@@ -77,6 +77,8 @@ jobs:
 
       - name: The example on recorded data, whole and damaged
         run: python tests/example.py bazel-bin/examples/go_sum/go_sum
+      - name: Replay published paths
+        run: python tests/stable.py bazel-bin/tests/driver/driver bazel-bin/tests/archive/archive
 
       - name: Check paths from partial and complete tiles
         run: python examples/go_sum/test_tiles.py bazel-bin/tests/driver/driver

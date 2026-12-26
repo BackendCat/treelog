@@ -129,16 +129,37 @@ fn sub(m: usize, n: usize, known: bool, old: &[u8; 32], path: &[[u8; 32]])
 }
 
 /// Whether the path shows that a tree of `n` entries begins with the `m` entries of the older one. Both sizes and roots have to
-/// come from signed heads. With `m == 0` the path has to be empty, and nothing is said about `new`.
+/// come from signed heads. From size zero the path must be empty and the old root the empty root. At equal sizes the roots must match.
 pub fn consistent(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[u8; 32]) -> bool
     ensures { (result ≡ true) ↔ specs.Consistent m n path.now old.now new.now }
 {
-    if m > n { return false; }
+    matches!(check_consistency(m, n, path, old, new), Verdict::Valid)
+}
+
+/// A well-shaped path with a wrong hash is a mismatch. Neither failure
+/// says which input is at fault.
+#[derive(Clone, Copy)]
+pub enum Verdict {
+    Valid,
+    BadPath,
+    RootMismatch,
+}
+
+/// As consistent, with a separate refusal for the sizes or number of siblings.
+pub fn check_consistency(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[u8; 32]) -> Verdict
+    ensures valid { (result ≡ types.Valid) ↔ specs.Consistent m n path.now old.now new.now }
+    ensures sizes { n < m → result ≡ types.BadPath }
+    ensures empty { m ≡ 0 → ((result ≡ types.BadPath) ↔ (0 < length path.now)) }
+    ensures shape { 0 < m → m ≤ n → ((result ≡ types.BadPath) ↔ (specs.sub m n true old.now (reverse path.now) ≡ None)) }
+{
+    if m > n { return Verdict::BadPath; }
     if m == 0 {
-        return path.len() == 0 && *old == sha256(&[]) && (n != 0 || *old == *new);
+        if path.len() != 0 { return Verdict::BadPath; }
+        if *old != sha256(&[]) || (n == 0 && *old != *new) { return Verdict::RootMismatch; }
+        return Verdict::Valid;
     }
-    let Some((a, b)) = sub(m, n, true, old, path) else { return false; };
-    a == *old && b == *new
+    let Some((a, b)) = sub(m, n, true, old, path) else { return Verdict::BadPath; };
+    if a == *old && b == *new { Verdict::Valid } else { Verdict::RootMismatch }
 }
 
 /// Whether the path leads from the entry, the `i`th from zero, to the root of a tree of `n` entries. The path starts at the leaf.
@@ -146,8 +167,16 @@ pub fn consistent(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[
 pub fn verify_inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8], expected: &[u8; 32]) -> bool
     ensures { (result ≡ true) ↔ (specs.inclusion i n path.now entry.now ≡ Some expected.now) }
 {
-    let Some(found) = inclusion(i, n, path, entry) else { return false; };
-    found == *expected
+    matches!(check_inclusion(i, n, path, entry, expected), Verdict::Valid)
+}
+
+/// As verify_inclusion, with a separate refusal for the index or number of siblings.
+pub fn check_inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8], expected: &[u8; 32]) -> Verdict
+    ensures valid { (result ≡ types.Valid) ↔ (specs.inclusion i n path.now entry.now ≡ Some expected.now) }
+    ensures shape { (result ≡ types.BadPath) ↔ (specs.inclusion i n path.now entry.now ≡ None) }
+{
+    let Some(found) = inclusion(i, n, path, entry) else { return Verdict::BadPath; };
+    if found == *expected { Verdict::Valid } else { Verdict::RootMismatch }
 }
 
 #[cfg(test)]
