@@ -11,7 +11,7 @@ A transparency log is a public list that is only added to. Go has one for the ch
 
 ## Example
 
-The `go` command asks sum.golang.org what a module has to hash to. [examples/go_sum](examples/go_sum/src/main.rt) checks such an answer, here [a real one](examples/go_sum/data) of 2026-12-26:
+The `go` command asks sum.golang.org what a module has to hash to, since a proxy that hands out a changed module can't show a signed entry for it. [examples/go_sum](examples/go_sum/src/main.rt) checks such an answer, here [a real one](examples/go_sum/data) of 2026-12-26:
 
 ```text
 $ bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 $PWD/examples/go_sum/data
@@ -54,7 +54,17 @@ fn checked<'a>(
 
 ## Install
 
-You need x86-64 Linux with AVX2, a C compiler, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. To run the example, unpack that into `.cache/upstream` of a clone of this repository.
+You need x86-64 Linux with AVX2, a C compiler, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. These lines fetch it and the example, and check the answer from above:
+
+```sh
+curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.0.tar.gz | tar -xz &&
+  cd treelog-0.1.0 && mkdir -p .cache/upstream &&
+  curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
+  tar --zstd -xC .cache/upstream &&
+  bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 "$PWD/examples/go_sum/data"
+```
+
+The first run also checks Rattle's library: 8 minutes in a test with empty caches, and up to 14 GiB of memory.
 
 For a project of your own, copy `.bazelversion` and `.bazelrc` from here and add this to `MODULE.bazel`:
 
@@ -87,7 +97,7 @@ local_path_override(
 )
 ```
 
-Then put `"@treelog//:treelog"` and `"@treelog//note:treelog_note"` in the `deps` of your target, beside `"@rattle//library/std"`. The first build also checks Rattle's library, which takes minutes and up to 14 GiB of memory.
+Then put `"@treelog//:treelog"` and `"@treelog//note:treelog_note"` in the `deps` of your target, beside `"@rattle//library/std"`.
 
 ## Calls
 
