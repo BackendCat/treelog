@@ -1,0 +1,86 @@
+use super::{Verifier, checkpoint, note, tree_head};
+
+ghost { from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp };
+
+// A synthetic verifier. Only one-byte names are known. Two names may
+// resolve to the same test key. A signature is valid only on the exact body.
+impl Verifier for Vec<u8> {
+    ghost lookup = { λ _ name id. cond (eqb (length name) 1) (Some id) None };
+    ghost check = {
+        λ expected _ body sig.
+            list_eq (λ a b. is_eq (nat_cmp a b)) body expected && list_eq (λ a b. is_eq (nat_cmp a b)) sig [ 33 ]
+    };
+
+    fn key(&self, name: &[u8], id: &[u8]) -> Option<Vec<u8>> {
+        if name.len() == 1 { Some(id.to_vec()) } else { None }
+    }
+
+    fn verify(&self, _key: &[u8], body: &[u8], sig: &[u8]) -> bool {
+        body == &self[..] && sig == b"!"
+    }
+}
+
+#[test]
+fn keys() -> u8 {
+    let expected = b"line\n\nend\n".to_vec();
+    let raw = b"line\n\nend\n\n\xe2\x80\x94 a MTIzNCE=\n\xe2\x80\x94 b MTIzNCE=\n\xe2\x80\x94 a NTY3OCE=\n\xe2\x80\x94 odd MTIzND8=\n";
+    let Some((body, keys)) = note(&expected, raw) else { return 1; };
+    if body != &expected[..] || keys.len() != 2 { return 2; }
+    if note(&b"line\n\nend".to_vec(), raw).is_some() { return 3; }
+    if note(&expected, b"line\n\nend\n\n\xe2\x80\x94 a MTIzNCE=\n\xe2\x80\x94 a MTIzND8=\n").is_some() { return 4; }
+    if note(&expected, b"line\n\nend\n\n\xe2\x80\x94 odd MTIzNCE=\n").is_some() { return 5; }
+    0
+}
+
+#[test]
+fn syntax() -> u8 {
+    let v = b"x\n".to_vec();
+    if note(&v, b"x\n\n\xe2\x80\x94 a MTIzNCF=\n").is_some() { return 1; }
+    if note(&v, b"x\n\n\xe2\x80\x94 a MTIzNCE\n").is_some() { return 2; }
+    if note(&v, b"x\n\n\xe2\x80\x94 a MTIzNCE=").is_some() { return 3; }
+    if note(&v, b"x\n\n\xe2\x80\x94 + MTIzNCE=\n").is_some() { return 4; }
+    if note(&v, b"x\n\n\xe2\x80\x94 a MTIzNCE=\n\xe2\x80\x94 a\xc2\xa0 MTIzNCE=\n").is_some() { return 5; }
+    if note(&v, b"x\n\n\xe2\x80\x94 a MTIzNCE=\ntrailing\n").is_some() { return 6; }
+    if note(&v, b"x\n\n\xe2\x80\x94 a MTIzNCE=\n\xe2\x80\x94 odd MTIz\n").is_some() { return 7; }
+    if note(&b"\xff\n".to_vec(), b"\xff\n\n\xe2\x80\x94 a MTIzNCE=\n").is_some() { return 8; }
+    if note(&b"x\r\n".to_vec(), b"x\r\n\n\xe2\x80\x94 a MTIzNCE=\n").is_some() { return 9; }
+    0
+}
+
+fn example(body: &[u8]) -> Vec<u8> {
+    let mut raw = body.to_vec();
+    raw.extend_from_slice(b"\n\xe2\x80\x94 a MTIzNCE=\n");
+    raw
+}
+
+#[test]
+fn checkpoint_fields() -> u8 {
+    let v = b"log\n0\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\nextra\n".to_vec();
+    let mut raw = example(&v);
+    let Some((body, h, keys)) = checkpoint(&v, &raw, b"log") else { return 1; };
+    if body != &v[..] || h.0 != b"log" || h.1 != 0 || h.3 != b"extra\n" || keys.len() != 1 { return 2; }
+    if checkpoint(&v, &raw, b"other").is_some() { return 3; }
+    raw.extend_from_slice(b"\xe2\x80\x94 a MTIzNCE=\n");
+    if checkpoint(&v, &raw, b"log").is_some() { return 4; }
+    let Some((_, distinct)) = note(&v, &raw) else { return 5; };
+    if distinct.len() != 1 { return 6; }
+    let legacy = b"go.sum database tree\n8\nXcnaeacGWamtVZy3Ad7ZoqudgjqtL0lgz+Nw7/RgQyg=\n".to_vec();
+    if tree_head(&legacy, &example(&legacy), b"go.sum database tree").is_none() { return 7; }
+    if checkpoint(&legacy, &example(&legacy), b"go.sum database tree").is_some() { return 8; }
+    0
+}
+
+fn accepts(body: &[u8]) -> bool {
+    checkpoint(&body.to_vec(), &example(body), b"log").is_some()
+}
+
+#[test]
+fn canonical() -> u8 {
+    if accepts(b"log\n00\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n") { return 1; }
+    if accepts(b"log\n+1\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n") { return 2; }
+    if accepts(b"log\n1\nMTIzNCE=\n") { return 3; }
+    if accepts(b"log\n0\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n\n") { return 4; }
+    if accepts(b"log\n18446744073709551616\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n") { return 5; }
+    if !accepts(b"log\n18446744073709551615\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n") { return 6; }
+    0
+}

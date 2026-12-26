@@ -1,0 +1,45 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.treelog_note.crate.given use decimal-given, extensions-given, has-given, tally-given, clean-given, signatures-given, separate-given
+from Rattle.treelog_note.specs use Digits, Extensions, has as contains, tally as count, Clean, ValidList, lines
+from RattleGenerated.Prelude use [], length, ◌≤◌, ◌≡◌, ◌++◌
+
+abbrev pub clean {𝓁} : clean-given {𝓁, _}
+clean = record {
+  loop-c = λ now. Clean now.name now.c-iterator → Clean now.name now.xs.now;
+}
+
+abbrev pub signatures {𝓁} : signatures-given {𝓁, _}
+signatures = record {
+  loop-rest = λ now. ValidList now.out × (now.xs.now ≡ lines now.out ++ now.rest.now);
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub separate {𝓁} : separate-given {𝓁, _}
+separate = record {
+  loop-i = λ now. now.i ≤ length now.raw.now;
+  loop-i-measure = λ now. now.i;
+}
+
+abbrev pub has {𝓁} : has-given {𝓁, _}
+has = record {
+  loop-x = λ now. contains now.key.now now.x-iterator ≡ contains now.key.now now.keys.now;
+}
+
+abbrev pub tally {𝓁} : (m : _) → tally-given {𝓁, _} m
+tally m = record {
+  loop-s = λ now. ValidList now.s-iterator ×
+    (count (m.V-Verifier.lookup now.v.now) (m.V-Verifier.check now.v.now) now.strict now.body.now now.s-iterator now.tags now.keys ≡
+     count (m.V-Verifier.lookup now.v.now) (m.V-Verifier.check now.v.now) now.strict now.body.now now.sigs.now [] []);
+}
+
+abbrev pub decimal {𝓁} : decimal-given {𝓁, _}
+decimal = record {
+  loop-x = λ now. Digits now.n now.x-iterator ≡ Digits 0 now.xs.now;
+}
+
+abbrev pub extensions {𝓁} : extensions-given {𝓁, _}
+extensions = record {
+  loop-rest = λ now. Extensions now.rest.now → Extensions now.xs.now;
+  loop-rest-measure = λ now. length now.rest;
+}

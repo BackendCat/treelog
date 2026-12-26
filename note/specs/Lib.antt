@@ -1,0 +1,118 @@
+pub mod Signers
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use Bool, List, Some, None, Option, length, true, false, take, drop, ℕ, [], ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌<◌, ◌≤◌, ◌⊎◌, ◌+◌, ◌%◌, ◌*◌, ◌-◌
+from Rattle.core.specs.Text.Utf8 use encode, IsScalar
+from Rattle.core.specs.Text.Char use is_whitespace
+from Rattle.matrix_encoding.specs use to_base64, padding
+from native.List use get_elem?
+from RattleGenerated.Prelude use eqb, ltb, leb
+from Rattle.core.specs.Text.Bytes use Lacks
+from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
+from RattleGenerated.Prelude use cond, ◌||◌, ◌&&◌
+
+abbrev pub Bytes : Type 0
+Bytes = List ℕ
+
+abbrev pub Allowed : Bool → ℕ → Type 0
+Allowed name c = IsScalar c × ((32 ≤ c) ⊎ (c ≡ 10)) ×
+    (name ≡ true → (is_whitespace c ≡ false) × (c ≢ 43))
+
+abbrev pub All : Bool → List ℕ → Bytes → Type 0
+All name [] xs = xs ≡ []
+All name (c ∷ cs) xs = Allowed name c × (rest : Bytes) × (xs ≡ encode c ++ rest) × All name cs rest
+
+abbrev pub Clean : Bool → Bytes → Type 0
+Clean name xs = (cs : List ℕ) × All name cs xs
+
+abbrev pub Name : Bytes → Type 0
+Name xs = (0 < length xs) × Clean true xs
+
+abbrev pub b64 : Bytes → Bytes
+b64 raw = to_base64 raw ++ padding (to_base64 raw)
+
+abbrev pub Sig : Type 0
+Sig = Bytes × Bytes
+
+abbrev pub Valid : Sig → Type 0
+Valid s = Name s.0 × (4 ≤ length s.1)
+
+abbrev pub line : Sig → Bytes
+line s = [ 226, 128, 148, 32 ] ++ s.0 ++ [ 32 ] ++ b64 s.1 ++ [ 10 ]
+
+abbrev pub lines : List Sig → Bytes
+lines [] = []
+lines (s ∷ ss) = line s ++ lines ss
+
+abbrev pub ValidList : List Sig → Type 0
+ValidList [] = Unit {0}
+ValidList (s ∷ ss) = Valid s × ValidList ss
+
+abbrev pub Ends : Bytes → Type 0
+Ends xs = get_elem? xs (length xs - 1) ≡ Some 10
+
+abbrev pub Signed : Bytes → Bytes → List Sig → Type 0
+Signed raw body sigs = (raw ≡ body ++ [ 10 ] ++ lines sigs) × Clean false body × Ends body
+    × (0 < length sigs) × ValidList sigs
+
+abbrev pub Keys : Type 0
+Keys = List Bytes
+
+abbrev pub has : Bytes → Keys → Bool
+has key [] = false
+has key (x ∷ xs) = list_eq (λ a b. is_eq (nat_cmp a b)) x key || has key xs
+
+abbrev pub Lookup : Type 0
+Lookup = Bytes → Bytes → Option Bytes
+
+abbrev pub Check : Type 0
+Check = Bytes → Bytes → Bytes → Bool
+
+abbrev pub tag : Sig → Bytes
+tag s = take 4 s.1 ++ s.0
+
+abbrev pub insert : Bytes → Keys → Keys
+insert key keys = cond (has key keys) keys (keys ++ [ key ])
+
+abbrev pub tally : Lookup → Check → Bool → Bytes → List Sig → Keys → Keys → Option Keys
+tally lookup check strict body [] tags keys = Some keys
+tally lookup check strict body (s ∷ ss) tags keys =
+    let t = tag s in
+    let more = tags ++ [ t ] in
+    cond (strict && has t tags) None
+      (elim (lookup s.0 (take 4 s.1)) [
+        None ↦ tally lookup check strict body ss more keys
+      | Some k ↦ cond (check k body (drop 4 s.1)) (tally lookup check strict body ss more (insert k keys)) None
+      ])
+
+abbrev pub Verified : Lookup → Check → Bool → Bytes → Bytes → Keys → Type 0
+Verified lookup check strict raw body keys =
+    (ss : List Sig) × Signed raw body ss × (tally lookup check strict body ss [] [] ≡ Some keys) × (0 < length keys)
+
+abbrev pub Digits : ℕ → Bytes → Option ℕ
+Digits n [] = Some n
+Digits n (x ∷ xs) = cond (leb 48 x && leb x 57) (Digits (n * 10 + (x - 48)) xs) None
+
+abbrev pub Decimal : Bytes → ℕ → Type 0
+Decimal xs n = (0 < length xs) × (1 < length xs → get_elem? xs 0 ≢ Some 48) × (Digits 0 xs ≡ Some n)
+
+abbrev pub OneLine : Bytes → Type 0
+OneLine xs = (0 < length xs) × Lacks xs 10 0 (length xs)
+
+abbrev pub Extra : List Bytes → Type 0
+Extra [] = Unit {0}
+Extra (x ∷ xs) = OneLine x × Extra xs
+
+abbrev pub write : List Bytes → Bytes
+write [] = []
+write (x ∷ xs) = x ++ [ 10 ] ++ write xs
+
+abbrev pub Extensions : Bytes → Type 0
+Extensions raw = (xs : List Bytes) × Extra xs × (raw ≡ write xs)
+
+abbrev pub Head : Bytes → Bytes → ℕ → Bytes → Bytes → Type 0
+Head body origin size root extra = OneLine origin × (length root ≡ 32) × Extensions extra ×
+    (digits : Bytes) × Decimal digits size ×
+    (body ≡ origin ++ [ 10 ] ++ digits ++ [ 10 ] ++ b64 root ++ [ 10 ] ++ extra)
+
+abbrev pub Before : Bytes → ℕ → Type 0
+Before xs sep = Lacks xs sep 0 (length xs)

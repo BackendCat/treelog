@@ -1,0 +1,48 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+from Rattle.core.specs.Lemmas.Auto use with_elements, with_lists
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_bound, take_next, drop_next
+from native.List use take-append-drop, lengths
+from std.List use append_assoc, append-nil
+use Rattle.treelog_note.crate.needs as needs
+from RattleGenerated.Prelude use ◌∷◌, ◌+◌
+from Rattle.treelog_note.specs use lines, line, ValidList, Valid, Sig
+from RattleGenerated.Prelude use [], List, ◌++◌, ◌≡◌, refl
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_take
+
+pub clean-loop-c-preserved {𝓁} : needs.clean-loop-c-preserved-goal {𝓁}
+clean-loop-c-preserved known tail =
+    known.loop-c.invariant (known.in-Some.field-0 ∷ tail.0, (grind, known.borrow-next.new, grind, tail.1))
+
+pub field-returns {𝓁} : needs.field-returns-goal {𝓁}
+field-returns known p got =
+    grind (take-append-drop (known.in-Some.field-0 + 1) known.args.xs.now, take_next, at_take, lengths, append_assoc, got)
+
+pub push-line : (xs : List Sig) (x : Sig) → lines (xs ++ [ x ]) ≡ lines xs ++ line x
+push-line [] x = grind append-nil
+push-line (y ∷ ys) x = grind (append_assoc, push-line ys x)
+
+pub push-valid : (xs : List Sig) (x : Sig) → ValidList xs → Valid x → ValidList (xs ++ [ x ])
+push-valid [] x ok v = (v, tt)
+push-valid (y ∷ ys) x ok v = (ok.0, push-valid ys x ok.1 v)
+pub ruleset default_tactic = (with_elements, with_lists, take_next, drop_next, at_bound, at_take, append-nil, append_assoc, push-line, push-valid)
+
+pub separate-returns-then-raw-eq10 {𝓁} : needs.separate-returns-then-raw-eq10-goal {𝓁}
+separate-returns-then-raw-eq10 known p got =
+    grind (take-append-drop (known.i.result + 1) known.args.raw.now, take_next, at_take, lengths, append_assoc, got)
+
+pub extensions-loop-rest-preserved {𝓁} : needs.extensions-loop-rest-preserved-goal {𝓁}
+extensions-loop-rest-preserved known tail =
+    known.loop-rest.invariant (known.in-Some.field-0.0.now ∷ tail.0, (grind, tail.1), grind (tail.2, append_assoc))
+
+pub checkpoint-returns {𝓁} : needs.checkpoint-returns-goal {𝓁}
+checkpoint-returns gen known p got =
+    let v = known.open-body.ensures.value _ known.in-Some.is in
+    let h = known.head-h.ensures.value _ known.in-Some-head.is in
+    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got), grind (with_lists, h.0, got), grind)
+
+pub tree_head-returns {𝓁} : needs.tree_head-returns-goal {𝓁}
+tree_head-returns gen known p got =
+    let v = known.note-body.ensures.value _ known.in-Some.is in
+    let h = known.head-h.ensures.value _ known.in-Some-head.is in
+    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got))

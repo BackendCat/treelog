@@ -1,0 +1,75 @@
+from Rattle.treelog_note.specs use Bytes, Keys, Sig, Lookup, Check, has, tally, insert, tag, Verified, Signed
+from RattleGenerated.Prelude use Bool, true, false, Some, None, Option, List, length, take, drop, [], ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌, ◌||◌, inl, inr, refl, ◌<◌
+from Rattle.core.specs.Lemmas.Auto use with_lists
+from Rattle.core.specs.Traits.Cmp use list_eq, nat_cmp, is_eq
+from std.Path use ap, sym, ◌∙◌
+
+abbrev pub Distinct : Keys → Type 0
+Distinct [] = Unit {0}
+Distinct (x ∷ xs) = (has x xs ≡ false) × Distinct xs
+
+abbrev pub SignedBy : Lookup → Check → Bytes → Bytes → List Sig → Type 0
+SignedBy lookup check body k [] = ⊥
+SignedBy lookup check body k (s ∷ ss) =
+    ((lookup s.0 (take 4 s.1) ≡ Some k) × (check k body (drop 4 s.1) ≡ true))
+    ⊎ SignedBy lookup check body k ss
+
+pub push : (k x : Bytes) (xs : Keys) →
+    has k (xs ++ [ x ]) ≡ (has k xs || list_eq (λ a b. is_eq (nat_cmp a b)) x k)
+push k x [] = grind
+push k x (y ∷ ys) = grind (push k x ys)
+
+fresh : (x : Bytes) (xs : Keys) → Distinct xs → has x xs ≡ false → Distinct (xs ++ [ x ])
+fresh x [] d missing = (refl, tt)
+fresh x (y ∷ ys) d missing = (grind (push y x ys, d.0, missing, with_lists), fresh x ys d.1 (grind missing))
+
+unique : (x : Bytes) (xs : Keys) → Distinct xs → Distinct (insert x xs)
+unique x xs d =
+    let cases : (has x xs ≡ true) ⊎ (has x xs ≡ false) = grind in
+    elim cases [ inl hitKey ↦ rw hitKey d | inr missing ↦ rw missing (fresh x xs d missing) ]
+
+added : (k x : Bytes) (xs : Keys) → has k (insert x xs) ≡ true → (k ≡ x) ⊎ (has k xs ≡ true)
+added k x xs hitKey = grind (with_lists, push k x xs, hitKey)
+
+abbrev pub Accounted : Lookup → Check → Bytes → List Sig → Keys → Keys → Type 0
+Accounted lookup check body ss keys out =
+    Distinct out × ((k : Bytes) → has k out ≡ true → (has k keys ≡ true) ⊎ SignedBy lookup check body k ss)
+
+pub counted : (lookup : Lookup) (check : Check) (strict : Bool) (body : Bytes) (ss : List Sig) (tags keys out : Keys) →
+    Distinct keys → tally lookup check strict body ss tags keys ≡ Some out →
+    Accounted lookup check body ss keys out
+counted lookup check strict body [] tags keys out d ok =
+    let same : out ≡ keys = cc ok in
+    (rw same d, λ k hitKey. inl (cc (same, hitKey)))
+counted lookup check strict body (s ∷ ss) tags keys out d ok =
+    let more = tags ++ [ tag s ] in
+    let cases : (lookup s.0 (take 4 s.1) ≡ None) ⊎ ((x : Bytes) × (lookup s.0 (take 4 s.1) ≡ Some x)) =
+          which (lookup s.0 (take 4 s.1)) in
+    elim cases [
+      inl unknown ↦
+        let ih = counted lookup check strict body ss more keys out d (grind_qf (unknown, ok)) in
+        (ih.0, λ k hitKey. elim (ih.1 k hitKey) [ inl old ↦ inl old | inr later ↦ inr (inr later) ])
+    | inr found ↦
+        let x = found.0 in
+        let passed : check x body (drop 4 s.1) ≡ true = grind_qf (found.1, ok) in
+        let ih = counted lookup check strict body ss more (insert x keys) out (unique x keys d) (grind_qf (found.1, ok)) in
+        (ih.0, λ k hitKey. elim (ih.1 k hitKey) [
+            inl prior ↦ elim (added k x keys prior) [
+              inl same ↦ inr (inl (cc (same, found.1), cc (same, passed)))
+            | inr old ↦ inl old
+            ]
+          | inr later ↦ inr (inr later)
+          ])
+    ]
+  where
+    which : (o : Option Bytes) → (o ≡ None) ⊎ ((x : Bytes) × (o ≡ Some x))
+    which None = inl refl
+    which (Some x) = inr (x, refl)
+
+pub signers : (lookup : Lookup) (check : Check) (strict : Bool) (raw body : Bytes) (out : Keys) →
+    Verified lookup check strict raw body out →
+    Distinct out × (0 < length out) × (ss : List Sig) × Signed raw body ss ×
+    ((k : Bytes) → has k out ≡ true → SignedBy lookup check body k ss)
+signers lookup check strict raw body out v =
+    let ih = counted lookup check strict body v.0 [] [] out tt v.2 in
+    (ih.0, v.3, v.0, v.1, λ k hitKey. elim (ih.1 k hitKey) [ inl bad ↦ absurd (cc bad) | inr hit ↦ hit ])
