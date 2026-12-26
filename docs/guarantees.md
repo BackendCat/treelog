@@ -98,7 +98,7 @@ Only treelog takes sizes from 2^63 to 2^64 - 1.
 
 - **That the root of a signed head belongs to any list.** A signature on a size and root says nothing about the existence of a list with those properties.
 - **That others see the same log.** Compare heads with them, or use witnesses, which treelog doesn't check.
-- **That a head is new.** A server can send an old one for ever. A head has no time in it. Alert when the size stays the same for too long.
+- **That a head is new.** Its three required lines have no time. Treelog ignores extensions and witness timestamps. Watch for a stalled size.
 - **That the entry is about what you asked.** Read it. The example checks its prefix.
 - **A diagnosis of who is wrong.** The [path checks](stable.md) distinguish shape and root failures.
 - **That every note that the standard allows is taken.** Known: not with more than 100 signatures, and not if a second good signature repeats name and id in a checkpoint, which the standard forbids.
