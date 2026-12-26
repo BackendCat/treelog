@@ -1,17 +1,22 @@
 # treelog
 
-Checks transparency logs in [Rattle](https://github.com/anthropics/rattle): that a log signed a head, that an entry is in the log, and that a newer log still begins with the older one. **If the check of an entry says yes, a log with this root has exactly these bytes at this place, unless SHA-256 gave two different texts the same hash. That is proved.**
+Does a Go module checksum from a proxy match the public log?
+`treelog` checks that a signed transparency log contains the record and still has its earlier entries.
+
+This [Rattle](https://github.com/anthropics/rattle) library checks signatures on log heads. In a proved build, if inclusion passes, any list with that size and root has those bytes at that index, barring a SHA-256 collision.
 
 [![proved build](https://github.com/BackendCat/treelog/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/treelog/actions/workflows/proved.yml)
 [![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
 [![platform: x86-64 Linux](https://img.shields.io/badge/platform-x86--64%20Linux-e9a93c)](#install)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-A transparency log is a public list that is only added to. Go has one for the checksums of modules, and Sigstore one for signatures. Rattle is a Rust-like language whose compiler checks proofs about the code. It is a research preview, and nobody has audited treelog.
+Rattle is a research preview. Nobody has audited treelog.
+[First build](#install) took 8 minutes with empty caches and up to 14 GiB.
 
 ## Example
 
-The `go` command asks sum.golang.org what a module has to hash to, since a proxy that hands out a changed module can't show a signed entry for it. [examples/go_sum](examples/go_sum/src/main.rt) checks such an answer, here [a real one](examples/go_sum/data) of 2026-12-26:
+[Go's saved reply](examples/go_sum/data) puts `uuid` at entry 22152757. The first 74886601 entries still match.
+[This client](examples/go_sum/src/main.rt) checks the log without hashing the module.
 
 ```text
 $ bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 $PWD/examples/go_sum/data
@@ -21,7 +26,8 @@ is entry 22152757 of the 74893997 that sum.golang.org signed.
 Its first 74886601 are as they were in an older head.
 ```
 
-This is the check:
+The older signed head comes from the [lookup response](examples/go_sum/data/lookup) saved on 2026-12-26.
+The client checks the two heads and the record.
 
 <!-- example: examples/go_sum/src/main.rt 22-44 -->
 ```rust
@@ -50,7 +56,8 @@ fn checked<'a>(
 }
 ```
 
-`examples/go_sum/fetch.py MODULE@VERSION FOLDER` gets the answer for another module. It needs Python and curl.
+For a fresh answer, run `examples/go_sum/fetch.py MODULE@VERSION FOLDER` with Python and curl.
+Use that module and folder in the command above.
 
 ## Install
 
@@ -154,7 +161,9 @@ The first two hold unless two different texts among those hashed for them have t
 - **It fetches nothing** and reads no tiles, in which most logs serve their hashes. [fetch.py](examples/go_sum/fetch.py) makes the paths from them.
 - All is held in memory, so limit the size of what you download. A note can have 100 signatures.
 
-**Which one?** In Go, take [golang.org/x/mod/sumdb](https://pkg.go.dev/golang.org/x/mod/sumdb), which also fetches, stores and checks ML-DSA, or [transparency-dev](https://github.com/transparency-dev), which has witnesses too. In Rattle, [rattle-merkle](https://github.com/PraxisGrove/rattle-merkle) has the same tree and sum trees, with the proofs turned off and no signatures. [rattle-seeds](https://github.com/apenugon/rattle-seeds) hashes paths with BLAKE3 and Keccak too, and you give it the directions.
+## Compared to
+
+In Go, take [golang.org/x/mod/sumdb](https://pkg.go.dev/golang.org/x/mod/sumdb), which also fetches, stores and checks ML-DSA, or [transparency-dev](https://github.com/transparency-dev), which has witnesses too. In Rattle, [rattle-merkle](https://github.com/PraxisGrove/rattle-merkle) has the same tree and sum trees, with the proofs turned off and no signatures. [rattle-seeds](https://github.com/apenugon/rattle-seeds) hashes paths with BLAKE3 and Keccak too, and you give it the directions.
 
 ## Documentation
 
@@ -162,6 +171,8 @@ The first two hold unless two different texts among those hashed for them have t
 - [What changed](CHANGELOG.md)
 - [How to report a hole](SECURITY.md)
 - [How to build, prove and test](CONTRIBUTING.md)
+
+Did it find something, or miss something? [Tell us](https://github.com/BackendCat/treelog/issues)
 
 ## License
 
