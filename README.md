@@ -54,13 +54,31 @@ fn checked<'a>(
 For a fresh answer, run `examples/go_sum/fetch.py MODULE@VERSION FOLDER` with Python and curl.
 Use that module and folder in the command above.
 
+## Paths from a tiled log
+
+Given a checkpoint whose log signature, origin and size you have checked, use [tiles.py](examples/go_sum/tiles.py) beside your reader for [C2SP tlog-tiles v1](https://c2sp.org/tlog-tiles@v1.0.0).
+
+```python
+from tiles import Tiles
+
+tree = Tiles(size, read)
+path = tree.inclusion(index)
+extension = tree.consistency(previous_size)
+```
+
+Supply `read(path)` returning bytes for a relative path such as `tile/0/001.p/3`.
+Limit each read to 8192 bytes, refuse redirects and report only absence as `FileNotFoundError`.
+A missing partial tile triggers a full read. A short or extra byte stops the attempt.
+Keep one instance per checkpoint. Check both paths in Rattle against the signed roots with `verify_inclusion` and `consistent`.
+A tile alone says nothing about the entry. Check witness policy separately.
+
 ## Install
 
 You need x86-64 Linux with AVX2, a C compiler, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. These lines fetch it and the example, and check the answer from above:
 
 ```sh
-curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.1.tar.gz | tar -xz &&
-  cd treelog-0.1.1 && mkdir -p .cache/upstream &&
+curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.2.tar.gz | tar -xz &&
+  cd treelog-0.1.2 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
   tar --zstd -xC .cache/upstream &&
   bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 "$PWD/examples/go_sum/data"
@@ -75,7 +93,7 @@ bazel_dep(name = "treelog")
 git_override(
     module_name = "treelog",
     remote = "https://github.com/BackendCat/treelog.git",
-    tag = "v0.1.1",
+    tag = "v0.1.2",
 )
 
 bazel_dep(name = "passhash")
@@ -153,7 +171,7 @@ The first two hold unless two different texts among those hashed for them have t
 
 - **It can't know that a log is honest.** A key can sign any root, and two people can get different ones. Compare heads with others for that.
 - **Only plain Ed25519 signatures** (type 1), not those of witnesses, of certificate logs, or ML-DSA-44. Go 1.26.12, 1.27.5 and later also ask for an ML-DSA-44 signature from sum.golang.org, so they check more than the example.
-- **It fetches nothing** and reads no tiles, in which most logs serve their hashes. [fetch.py](examples/go_sum/fetch.py) makes the paths from them.
+- **The library fetches nothing.** The Python [tile example](examples/go_sum/tiles.py) constructs paths outside the proof. [fetch.py](examples/go_sum/fetch.py) uses Go's separate `tile/8` prefix.
 - All is held in memory, so limit the size of what you download. A note can have 100 signatures.
 
 ## Compared to

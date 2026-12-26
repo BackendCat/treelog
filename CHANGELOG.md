@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 - 2026-12-26
+
+Use the Python example to build paths from C2SP hash tiles. It checks exact lengths and tries a full tile when a partial tile is missing. The Rattle API and signature support stay the same.
+
 ## 0.1.1 - 2026-12-26
 
 Check signed notes beside Attested or git-verify-range with one copy of SHA-512.
