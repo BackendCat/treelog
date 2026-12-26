@@ -81,7 +81,7 @@ You need x86-64 Linux with AVX2, a C compiler, Git, curl, tar, zstd, [Bazelisk](
 
 ```sh
 curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v1.0.0.tar.gz | tar -xz &&
-  cd treelog-1.0.0 && mkdir -p .cache/upstream &&
+  unset CDPATH && cd treelog-1.0.0 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
   tar --zstd -xC .cache/upstream &&
   bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 "$PWD/examples/go_sum/data"
