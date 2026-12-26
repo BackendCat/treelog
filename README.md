@@ -1,11 +1,13 @@
 # treelog
 
-Does a Go module checksum from a proxy match the public log?
-`treelog` checks that a signed transparency log contains the record and still has its earlier entries.
+Is a Go module checksum record in the public log?
+`treelog` checks the record against a signed tree head (the log's size and root hash) and checks that the earlier entries still match.
+
+**The example checks only the Ed25519 signature.** It skips the ML-DSA-44 signature that newer Go versions also require. Use Go to check a module download. For your own log, get the key from a trusted source and check the signed head before using its root.
 
 To use it in your own Rattle project, copy the [complete example](docs/first-use.md) and build it. Before you move to a newer version, read [what can change](docs/guarantees.md#using-another-release).
 
-This [Rattle](https://github.com/anthropics/rattle) library checks signatures on log heads. In a proved build, if inclusion passes, any list with that size and root has those bytes at that index, barring a SHA-256 collision.
+In a proved [Rattle](https://github.com/anthropics/rattle) build, a successful inclusion check means that every list with the given size and root has the exact entry at the given index, barring a SHA-256 collision.
 
 [![proved build](https://github.com/BackendCat/treelog/actions/workflows/proved.yml/badge.svg)](https://github.com/BackendCat/treelog/actions/workflows/proved.yml)
 [![Rattle at commit 3237c14](https://img.shields.io/badge/Rattle-3237c14-5cc8b8)](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56)
@@ -19,7 +21,7 @@ Rattle is a research preview. Nobody has audited treelog.
 
 [Go's saved reply](examples/go_sum/data) puts `uuid` at entry 22152757. The first 74886601 entries still match.
 [This client](examples/go_sum/src/main.rt) checks the log without hashing the module.
-Its proved decision checks both paths against the same newer head and checks the start of the record.
+It checks that the record belongs to the newer tree and that this tree begins with the older one. It matches the requested name and version as a prefix. It does not parse the checksum fields.
 Give the full `MODULE@VERSION`. A module name alone can match any version.
 
 ```text
@@ -32,7 +34,6 @@ Its first 74886601 are as they were in an older head.
 
 The older signed head comes from the [lookup response](examples/go_sum/data/lookup) saved on 2026-12-26.
 The client reads all four files, even when a path is empty. It checks both heads and the record.
-Use the full `MODULE@VERSION`. A bare module can match any version.
 
 <!-- example: examples/go_sum/src/main.rt 22-37 -->
 ```rust
@@ -54,7 +55,7 @@ fn checked<'a>(
 }
 ```
 
-For a fresh answer, run `examples/go_sum/fetch.py MODULE@VERSION FOLDER` with Python and curl.
+For a fresh answer, run `python3 examples/go_sum/fetch.py MODULE@VERSION FOLDER` with curl installed. Choose an empty folder. The script replaces files there.
 Use that module and folder in the command above.
 
 ## Paths from a tiled log
@@ -73,11 +74,11 @@ Supply `read(path)` returning bytes for a relative path such as `tile/0/001.p/3`
 Limit each read to 8192 bytes, refuse redirects and report only absence as `FileNotFoundError`.
 A missing partial tile triggers a full read. A short or extra byte stops the attempt.
 Keep one instance per checkpoint. Check both paths in Rattle against the signed roots with `verify_inclusion` and `consistent`.
-A tile alone says nothing about the entry. Check witness policy separately.
+A tile alone says nothing about the entry. If you require witness signatures, check them separately.
 
 ## Install
 
-You need x86-64 Linux with AVX2, a C compiler, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. These lines fetch it and the example, and check the answer from above:
+You need x86-64 Linux with AVX2, a C compiler, Git, curl, tar, zstd, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. These lines fetch it and the example, and check the answer from above:
 
 ```sh
 curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.2.tar.gz | tar -xz &&
@@ -89,7 +90,7 @@ curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.2.tar.gz |
 
 The first run also checks Rattle's library: 8 minutes in a test with empty caches, and up to 14 GiB of memory.
 
-For a project of your own, copy `.bazelversion` and `.bazelrc` from here and add this to `MODULE.bazel`:
+For a project of your own, copy `.bazelversion` and `.bazelrc` from the release. Set the Rattle path below to the extracted `.cache/upstream/rattle` directory. Add the following dependencies once in your project's `MODULE.bazel`:
 
 ```starlark
 bazel_dep(name = "treelog")
@@ -124,7 +125,7 @@ Then put `"@treelog//:treelog"` and `"@treelog//note:treelog_note"` in the `deps
 
 ## Calls
 
-Each `Option` is `None` if anything is wrong. No call says what.
+A failed check returns `None` or `false`. Neither tells you whether the path is malformed or the root differs.
 
 | Call | |
 |---|---|
@@ -135,9 +136,9 @@ Each `Option` is `None` if anything is wrong. No call says what.
 | `consistent(old_size, size, &path, &old_root, &root)` | Whether the newer log begins with the whole older one. An empty older one tells nothing. |
 | `follow(..)` | [What to do with a new head](#keeping-a-head). |
 | `hashes(text)` | A path from lines of base64. |
-| `root`, `inclusion_path`, `consistency_path` | The other side, for a log that is in memory as `Vec<u8>` entries. |
+| `root`, `inclusion_path`, `consistency_path` | Compute the root and both paths from a log held in memory as `Vec<u8>` entries. |
 | `leaf`, `node` | The two hashes, to build paths from the tiles that a server has. |
-| `note`, `checkpoint`, `tree_head` with a `Verifier` | Several keys, or another kind of signature. You prove what your check means. |
+| `note`, `checkpoint`, `tree_head` with a `Verifier` | Several keys, or another kind of signature. Supply a proof for your signature check. |
 
 **`entry` is what the log hashed**, to the byte. For Go that is the record with its last line feed.
 
@@ -145,16 +146,18 @@ Each `Option` is `None` if anything is wrong. No call says what.
 
 ## Keeping a head
 
-Save the signed head as it came, and hold the next one against it. Otherwise a log can drop or change entries, and you don't notice.
+Save the signed head unchanged and compare each new signed head with it. Otherwise a log can drop or change entries, and you don't notice.
 
 `follow(saved_size, size, &path, &saved_root, &root)` takes the path from the smaller tree to the larger and says:
 
 | | |
 |---|---|
 | `Some(Newer)` | The log grew. Save the new head. |
-| `Some(Older)` | Nothing is wrong, servers keep old answers for hours. **Keep the saved one.** |
+| `Some(Older)` | The server sent an earlier, consistent head. **Keep the saved one.** |
 | `Some(Same)` | Nothing changed. |
-| `None` | The path is wrong, or the log changed what it had shown. Fetch the path again. If it stays so, keep both signed heads as evidence. |
+| `None` | The path is wrong, or the log changed what it had shown. Fetch the path again. If the check fails again, keep both signed heads as evidence. |
+
+A consistent head can still be stale. Alert the user if the log stops growing. When the log changes keys, keep the old key until you have checked the saved head against one signed with the new key.
 
 Save to a new file and rename it. If the saved head is gone or can't be read, tell the user instead of starting again.
 
@@ -175,7 +178,7 @@ The first two hold unless two different texts among those hashed for them have t
 - **It can't know that a log is honest.** A key can sign any root, and two people can get different ones. Compare heads with others for that.
 - **Only plain Ed25519 signatures** (type 1), not those of witnesses, of certificate logs, or ML-DSA-44. Go 1.26.12, 1.27.5 and later also ask for an ML-DSA-44 signature from sum.golang.org, so they check more than the example.
 - **The library fetches nothing.** The Python [tile example](examples/go_sum/tiles.py) constructs paths outside the proof. [fetch.py](examples/go_sum/fetch.py) uses Go's separate `tile/8` prefix. Its curl reader stops on HTTP errors, including a missing partial tile.
-- All is held in memory, so limit the size of what you download. A note can have 100 signatures.
+- The library holds its inputs in memory, so limit the size of what you download. It refuses notes with more than 100 signatures.
 
 ## Compared to
 
