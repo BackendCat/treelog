@@ -3,19 +3,43 @@ name: proved build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
+# Unique tag groups protect pending runs as well as the active one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: proved-${{ github.ref_type == 'tag' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      green: ${{ steps.previous.outputs.green }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the exact commit and workflow
+        id: previous
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/green.py
+
+  faults:
+    needs: history
+    if: github.ref_type != 'tag' && !needs.history.outputs.green
+    uses: ./.github/workflows/faults.yml
+
   proved:
+    needs: history
+    if: "!needs.history.outputs.green"
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -56,11 +80,6 @@ jobs:
 
       - name: The same questions to treelog and to the go command's own code
         run: tests/judge/run.sh
-
-      - name: Planted bugs are refused by the proved build
-        env:
-          RATTLE_BUILD: bazel build --noshow_progress --jobs=4 --local_resources=memory=12288
-        run: tests/refused/code.sh
 
       - name: Disk and memory
         if: always()
