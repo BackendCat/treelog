@@ -39,10 +39,10 @@ pub checkpoint-returns {𝓁} : needs.checkpoint-returns-goal {𝓁}
 checkpoint-returns gen known p got =
     let v = known.open-body.ensures.value _ known.in-Some.is in
     let h = known.head-h.ensures.value _ known.in-Some-head.is in
-    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got), grind (with_lists, h.0, got), grind)
+    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got), grind (with_lists, h.0, got), grind, grind_qf got)
 
 pub tree_head-returns {𝓁} : needs.tree_head-returns-goal {𝓁}
 tree_head-returns gen known p got =
     let v = known.note-body.ensures.value _ known.in-Some.is in
     let h = known.head-h.ensures.value _ known.in-Some-head.is in
-    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got))
+    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got), grind_qf got)

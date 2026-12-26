@@ -66,10 +66,52 @@ counted lookup check strict body (s ∷ ss) tags keys out d ok =
     which None = inl refl
     which (Some x) = inr (x, refl)
 
+-- Every verified signer is retained even when it occurs under another name.
+kept : (k x : Bytes) (xs : Keys) → (k ≡ x) ⊎ (has k xs ≡ true) → has k (insert x xs) ≡ true
+kept k x xs here = elim here [
+    inl eq ↦ grind (with_lists, push k x xs, eq)
+  | inr hitKey ↦ grind (with_lists, push k x xs, hitKey)
+  ]
+
+all-counted : (lookup : Lookup) (check : Check) (strict : Bool) (body : Bytes) (ss : List Sig) (tags keys out : Keys) →
+    tally lookup check strict body ss tags keys ≡ Some out →
+    (k : Bytes) → (has k keys ≡ true) ⊎ SignedBy lookup check body k ss → has k out ≡ true
+all-counted lookup check strict body [] tags keys out ok k (inl old) = cc (ok, old)
+all-counted lookup check strict body [] tags keys out ok k (inr bad) = absurd bad
+all-counted lookup check strict body (s ∷ ss) tags keys out ok k hitKey =
+    let more = tags ++ [ tag s ] in
+    elim (which (lookup s.0 (take 4 s.1))) [
+      inl unknown ↦
+        let ih = all-counted lookup check strict body ss more keys out (grind_qf (unknown, ok)) k in
+        elim hitKey [
+          inl old ↦ ih (inl old)
+        | inr signed ↦ elim signed [
+            inl bad ↦ absurd (cc (unknown, bad.0))
+          | inr later ↦ ih (inr later)
+          ]
+        ]
+    | inr found ↦
+        let x = found.0 in
+        let ih = all-counted lookup check strict body ss more (insert x keys) out (grind_qf (found.1, ok)) k in
+        elim hitKey [
+          inl old ↦ ih (inl (kept k x keys (inr old)))
+        | inr signed ↦ elim signed [
+            inl now ↦ ih (inl (kept k x keys (inl (cc (now.0, found.1)))))
+          | inr later ↦ ih (inr later)
+          ]
+        ]
+    ]
+  where
+    which : (o : Option Bytes) → (o ≡ None) ⊎ ((x : Bytes) × (o ≡ Some x))
+    which None = inl refl
+    which (Some x) = inr (x, refl)
+
 pub signers : (lookup : Lookup) (check : Check) (strict : Bool) (raw body : Bytes) (out : Keys) →
     Verified lookup check strict raw body out →
     Distinct out × (0 < length out) × (ss : List Sig) × Signed raw body ss ×
-    ((k : Bytes) → has k out ≡ true → SignedBy lookup check body k ss)
+    ((k : Bytes) → has k out ≡ true → SignedBy lookup check body k ss) ×
+    ((k : Bytes) → SignedBy lookup check body k ss → has k out ≡ true)
 signers lookup check strict raw body out v =
     let ih = counted lookup check strict body v.0 [] [] out tt v.2 in
-    (ih.0, v.3, v.0, v.1, λ k hitKey. elim (ih.1 k hitKey) [ inl bad ↦ absurd (cc bad) | inr hit ↦ hit ])
+    (ih.0, v.3, v.0, v.1, (λ k hitKey. elim (ih.1 k hitKey) [ inl bad ↦ absurd (cc bad) | inr hit ↦ hit ]),
+        λ k hit. all-counted lookup check strict body v.0 [] [] out v.2 k (inr hit))

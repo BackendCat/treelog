@@ -1,4 +1,5 @@
 pub mod Signers
+from Rattle.sha256.specs use sha256
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use Bool, List, Some, None, Option, length, true, false, take, drop, ℕ, [], ◌++◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌<◌, ◌≤◌, ◌⊎◌, ◌+◌, ◌%◌, ◌*◌, ◌-◌
 from Rattle.core.specs.Text.Utf8 use encode, IsScalar
@@ -110,7 +111,7 @@ abbrev pub Extensions : Bytes → Type 0
 Extensions raw = (xs : List Bytes) × Extra xs × (raw ≡ write xs)
 
 abbrev pub Head : Bytes → Bytes → ℕ → Bytes → Bytes → Type 0
-Head body origin size root extra = OneLine origin × (length root ≡ 32) × Extensions extra ×
+Head body origin size root extra = OneLine origin × (length root ≡ 32) × Extensions extra × (size ≡ 0 → root ≡ sha256 []) ×
     (digits : Bytes) × Decimal digits size ×
     (body ≡ origin ++ [ 10 ] ++ digits ++ [ 10 ] ++ b64 root ++ [ 10 ] ++ extra)
 

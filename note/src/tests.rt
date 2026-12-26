@@ -5,14 +5,17 @@ ghost { from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp };
 // A synthetic verifier. Only one-byte names are known. Two names may
 // resolve to the same test key. A signature is valid only on the exact body.
 impl Verifier for Vec<u8> {
-    ghost lookup = { λ _ name id. cond (eqb (length name) 1) (Some id) None };
+    ghost lookup = { λ _ name id. cond (eqb (length name) 1) (Some ([ 75 ] ++ id)) None };
     ghost check = {
         λ expected _ body sig.
             list_eq (λ a b. is_eq (nat_cmp a b)) body expected && list_eq (λ a b. is_eq (nat_cmp a b)) sig [ 33 ]
     };
 
     fn key(&self, name: &[u8], id: &[u8]) -> Option<Vec<u8>> {
-        if name.len() == 1 { Some(id.to_vec()) } else { None }
+        if name.len() != 1 { return None; }
+        let mut key = b"K".to_vec();
+        key.extend_from_slice(id);
+        Some(key)
     }
 
     fn verify(&self, _key: &[u8], body: &[u8], sig: &[u8]) -> bool {
@@ -57,21 +60,23 @@ fn example(body: &[u8]) -> Vec<u8> {
 fn checkpoint_fields() -> u8 {
     let v = b"log\n0\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\nextra\n".to_vec();
     let mut raw = example(&v);
-    let Some((body, h, keys)) = checkpoint(&v, &raw, b"log") else { return 1; };
+    let Some((body, h, keys)) = checkpoint(&v, &raw, b"log", b"K1234") else { return 1; };
     if body != &v[..] || h.0 != b"log" || h.1 != 0 || h.3 != b"extra\n" || keys.len() != 1 { return 2; }
-    if checkpoint(&v, &raw, b"other").is_some() { return 3; }
+    if checkpoint(&v, &raw, b"other", b"K1234").is_some() { return 3; }
+    if checkpoint(&v, &raw, b"log", b"K5678").is_some() { return 9; }
+    if checkpoint(&v, &raw, b"log", b"1234").is_some() { return 10; }
     raw.extend_from_slice(b"\xe2\x80\x94 a MTIzNCE=\n");
-    if checkpoint(&v, &raw, b"log").is_some() { return 4; }
+    if checkpoint(&v, &raw, b"log", b"K1234").is_some() { return 4; }
     let Some((_, distinct)) = note(&v, &raw) else { return 5; };
     if distinct.len() != 1 { return 6; }
     let legacy = b"go.sum database tree\n8\nXcnaeacGWamtVZy3Ad7ZoqudgjqtL0lgz+Nw7/RgQyg=\n".to_vec();
-    if tree_head(&legacy, &example(&legacy), b"go.sum database tree").is_none() { return 7; }
-    if checkpoint(&legacy, &example(&legacy), b"go.sum database tree").is_some() { return 8; }
+    if tree_head(&legacy, &example(&legacy), b"go.sum database tree", b"K1234").is_none() { return 7; }
+    if checkpoint(&legacy, &example(&legacy), b"go.sum database tree", b"K1234").is_some() { return 8; }
     0
 }
 
 fn accepts(body: &[u8]) -> bool {
-    checkpoint(&body.to_vec(), &example(body), b"log").is_some()
+    checkpoint(&body.to_vec(), &example(body), b"log", b"K1234").is_some()
 }
 
 #[test]
@@ -82,5 +87,30 @@ fn canonical() -> u8 {
     if accepts(b"log\n0\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n\n") { return 4; }
     if accepts(b"log\n18446744073709551616\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n") { return 5; }
     if !accepts(b"log\n18446744073709551615\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n") { return 6; }
+    0
+}
+
+#[test]
+fn many_signatures() -> u8 {
+    let v = b"log\n0\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n".to_vec();
+    let mut raw = v.clone();
+    raw.push(10);
+    for first in 65u8..81u8 {
+        raw.extend_from_slice(b"\xe2\x80\x94 a ");
+        raw.push(first);
+        raw.extend_from_slice(b"TIzNCE=\n");
+    }
+    let Some((_, _, keys)) = checkpoint(&v, &raw, b"log", b"K1234") else { return 1; };
+    if keys.len() != 16 { return 2; }
+    raw.extend_from_slice(b"\xe2\x80\x94 b MTIzNCE=\n");
+    let Some((_, _, more)) = checkpoint(&v, &raw, b"log", b"K1234") else { return 3; };
+    if more.len() != 16 { return 4; }
+    0
+}
+
+#[test]
+fn empty_tree() -> u8 {
+    if accepts(b"log\n0\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n") { return 1; }
+    if accepts(b"log\n0\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFV=\n") { return 2; }
     0
 }
