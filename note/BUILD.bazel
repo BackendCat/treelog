@@ -3,7 +3,13 @@ load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 rattle_library(
     name = "treelog_note",
     visibility = ["//visibility:public"],
-    deps = ["@rattle//library/std", "@ratchet//matrix_encoding", "@passhash//hashing/sha256"],
+    deps = [
+        "@passhash//hashing/sha256",
+        "@ratchet//curve/ed25519",
+        "@ratchet//hashing/sha2_512",  # The definition of an Ed25519 signature names it.
+        "@ratchet//matrix_encoding",
+        "@rattle//library/std",
+    ],
 )
 
 rattle_test(name = "notes", size = "small", crate = ":treelog_note")

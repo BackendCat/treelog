@@ -1,0 +1,107 @@
+//! Keys of Ed25519 as logs publish them, and the notes that they signed.
+
+use super::{Checkpoint, Verifier, checkpoint, clean, decode, field, tree_head};
+use sha256::sha256;
+
+/// The public key of a log or of any other signer, type 1 (Ed25519) of C2SP signed-note.
+#[derive(Clone, Drop)]
+pub struct Key {
+    pub name: Vec<u8>,
+    pub id: [u8; 4],
+    pub public: [u8; 32],
+}
+
+impl Key {
+    /// Read `name+id+key`, the text that a log publishes. None if the id is not the one of this name and key, or if the key
+    /// is not of Ed25519. The id has small letters.
+    pub fn read(text: &[u8]) -> Option<Key>
+        ensures { (k : _) → result ≡ Some k → specs.KeyText text.now k.name k.id k.public }
+    {
+        let Some((name, rest)) = field(text, b'+') else { return None; };
+        let Some((digits, data)) = field(rest, b'+') else { return None; };
+        if name.len() == 0 || !clean(name, true) { return None; }
+        let Some(raw) = decode(data) else { return None; };
+        let [1, public @ ..] = raw.as_slice() else { return None; };
+        let Some(public) = public.as_array::<32>() else { return None; };
+        let id = id_of(name, public);
+        if digits != &hex(&id)[..] { return None; }
+        Some(Key { name: name.to_vec(), id, public: *public })
+    }
+
+    /// Read a checkpoint of C2SP that this key signed. Its first line has to be the name of the key.
+    pub fn checkpoint<'a>(&self, raw: &'a [u8]) -> Option<Checkpoint<'a>>
+        ensures {
+            (c : _) → result ≡ Some c →
+              specs.SignedWith self.now.name self.now.id self.now.public raw.now c.body.now
+              × specs.Head c.body.now self.now.name c.size c.root c.extensions.now × (c.origin.now ≡ self.now.name)
+        }
+    {
+        checkpoint(self, raw, &self.name, &full(&self.public))
+    }
+
+    /// Read a head that this key signed and whose first line is `header`, such as "go.sum database tree".
+    pub fn tree_head<'a>(&self, raw: &'a [u8], header: &[u8]) -> Option<Checkpoint<'a>>
+        ensures {
+            (c : _) → result ≡ Some c →
+              specs.SignedWith self.now.name self.now.id self.now.public raw.now c.body.now
+              × specs.Head c.body.now header.now c.size c.root c.extensions.now × (c.origin.now ≡ header.now)
+        }
+    {
+        tree_head(self, raw, header, &full(&self.public))
+    }
+}
+
+/// Knows one key, by its name and id. Whoever trusts several writes a `Verifier` that asks each `Key`.
+impl Verifier for Key {
+    ghost lookup = { λ self name id. specs.lookup self.name self.id self.public name id };
+    ghost check = { λ self key body sig. specs.accepts self.public body sig };
+
+    fn key(&self, name: &[u8], id: &[u8]) -> Option<Vec<u8>> {
+        if name != &self.name[..] || id != &self.id[..] { return None; }
+        Some(full(&self.public))
+    }
+
+    fn verify(&self, _key: &[u8], body: &[u8], sig: &[u8]) -> bool {
+        let Some(sig) = sig.as_array::<64>() else { return false; };
+        ed25519::verify(&self.public, body, sig)
+    }
+}
+
+// The type of the key and the key, as they stand in the text and as they are hashed for the id.
+fn full(public: &[u8; 32]) -> Vec<u8>
+    ensures { result ≡ 1 ∷ public.now }
+{
+    let mut key = Vec::new();
+    key.push(1);
+    key.extend_from_slice(public);
+    key
+}
+
+fn id_of(name: &[u8], public: &[u8; 32]) -> [u8; 4]
+    ensures { result ≡ specs.key_id name.now public.now }
+{
+    let mut text = name.to_vec();
+    text.push(10);
+    text.push(1);
+    text.extend_from_slice(public);
+    let hash = sha256(&text);
+    [hash[0], hash[1], hash[2], hash[3]]
+}
+
+fn hex(bytes: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.hex bytes.now }
+{
+    let mut text = Vec::new();
+    for &b in bytes {
+        text.push(digit(b / 16));
+        text.push(digit(b % 16));
+    }
+    text
+}
+
+fn digit(n: u8) -> u8
+    requires { n < 16 }
+    ensures { result ≡ specs.digit n }
+{
+    if n < 10 { 48 + n } else { 87 + n }
+}

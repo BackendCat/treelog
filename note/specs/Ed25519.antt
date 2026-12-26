@@ -1,0 +1,67 @@
+from Rattle.treelog_note.specs use
+    Bytes, Sig, Keys, Lookup, Check, SignedWith, Has, Valid, ValidList, Verified, lookup, accepts, equation, same, has
+from Rattle.treelog_note.specs.Signers use SignedBy, signers
+from Rattle.ed25519.specs use
+    Accepts, Point, add, basepoint, bytes_of, decode, encode, is_of_small_order, multiply, number, order
+from Rattle.sha2_512.specs use sha512
+from Rattle.core.specs.Lemmas.Auto use with_lists
+from RattleGenerated.Prelude use
+    Bool, true, false, not, Some, None, Option, List, length, take, drop, cond, eqb, ltb, [], ◌++◌, ◌∷◌, ◌≡◌, ◌⊎◌, ◌↔◌, ◌&&◌, ◌%◌,
+    ◌<◌, inl, inr, refl
+from native.List use take-append-drop
+from std.Path use ap, sym, ◌∙◌
+
+pub same-is : (a b : Bytes) → same a b ≡ true → a ≡ b
+same-is a b ok = grind (with_lists, ok)
+
+pub same-itself : (a : Bytes) → same a a ≡ true
+same-itself a = grind with_lists
+
+-- A signature that passes the test is one that ratchet's definition accepts.
+sound : (public body sig : Bytes) (k c : Option Point) → decode public ≡ k → decode (take 32 sig) ≡ c →
+    equation public body sig k c ≡ true → Accepts public body sig
+sound public body sig None c kis cis ok = absurd (cc ok)
+sound public body sig (Some k) None kis cis ok = absurd (cc ok)
+sound public body sig (Some k) (Some c) kis cis ok =
+    (k, c, kis, cis, grind_qf only ok, grind_qf only ok, grind only ok, same-is _ _ (grind_qf only ok))
+
+complete : (public body sig : Bytes) (k c : Option Point) → decode public ≡ k → decode (take 32 sig) ≡ c →
+    Accepts public body sig → equation public body sig k c ≡ true
+complete public body sig None c kis cis (k', c', kis', _, _, _, _, _) = absurd (cc (kis, kis'))
+complete public body sig (Some k) None kis cis (k', c', kis', cis', _, _, _, _) = absurd (cc (cis, cis'))
+complete public body sig (Some k) (Some c) kis cis (k', c', kis', cis', kbig, cbig, below, eq) =
+    let ks : k' ≡ k = cc (kis, kis') in
+    let cs : c' ≡ c = cc (cis, cis') in
+    let last = rw (ks, cs) at eq in
+    let one = rw ks at kbig in
+    let two = rw cs at cbig in
+    rw (one, two, last, same-itself, let b : ltb (number (drop 32 sig)) order ≡ true = grind only below in b) refl
+
+pub accepts-is : (public body sig : Bytes) →
+    (accepts public body sig ≡ true) ↔ ((length sig ≡ 64) × Accepts public body sig)
+accepts-is public body sig =
+    ( λ ok. (grind_qf only ok, sound public body sig (decode public) (decode (take 32 sig)) refl refl (grind_qf only ok))
+    , λ ok. let e = complete public body sig (decode public) (decode (take 32 sig)) refl refl ok.1 in grind_qf only (e, ok.0) )
+
+find : (name id public body k : Bytes) (ss : List Sig) → ValidList ss →
+    SignedBy (lookup name id public) (λ key. accepts public) body k ss →
+    (sig : Bytes) × Has (name, id ++ sig) ss × (length sig ≡ 64) × Accepts public body sig
+find name id public body k [] v bad = absurd bad
+find name id public body k (s ∷ ss) v (inl here) =
+    let n : same s.0 name ≡ true = grind_qf only here.0 in
+    let i : same (take 4 s.1) id ≡ true = grind_qf only here.0 in
+    let good = (accepts-is public body (drop 4 s.1)).0 here.1 in
+    let whole : id ++ drop 4 s.1 ≡ s.1 = ap (λ x. x ++ drop 4 s.1) (sym (same-is (take 4 s.1) id i)) ∙ take-append-drop 4 s.1 in
+    let who : s.0 ≡ name = same-is s.0 name n in
+    (drop 4 s.1, inl (cc (who, whole)), good.0, good.1)
+find name id public body k (s ∷ ss) v (inr later) =
+    let rest = find name id public body k ss v.1 later in
+    (rest.0, inr rest.1, rest.2, rest.3)
+
+pub signed : (name id public raw body : Bytes) (strict : Bool) (out : Keys) →
+    Verified (lookup name id public) (λ key. accepts public) strict raw body out →
+    has (1 ∷ public) out ≡ true → SignedWith name id public raw body
+signed name id public raw body strict out v hit =
+    let all = signers (lookup name id public) (λ key. accepts public) strict raw body out v in
+    let one = find name id public body (1 ∷ public) all.2 all.3.4 (all.4 (1 ∷ public) hit) in
+    (all.2, all.3, one.0, one.1, one.2, one.3)

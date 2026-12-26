@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
-from Rattle.treelog_note.crate.given use decimal-given, extensions-given, has-given, tally-given, clean-given, signatures-given, separate-given
-from Rattle.treelog_note.specs use Digits, Extensions, has as contains, tally as count, Clean, ValidList, lines
+from Rattle.treelog_note.crate.given use key-hex-given, decimal-given, extensions-given, has-given, tally-given, clean-given, signatures-given, separate-given
+from Rattle.treelog_note.specs use Digits, Extensions, has as contains, tally as count, Clean, ValidList, lines, hex
 from RattleGenerated.Prelude use [], length, ◌≤◌, ◌≡◌, ◌++◌
 
 abbrev pub clean {𝓁} : clean-given {𝓁, _}
@@ -42,4 +42,9 @@ abbrev pub extensions {𝓁} : extensions-given {𝓁, _}
 extensions = record {
   loop-rest = λ now. Extensions now.rest.now → Extensions now.xs.now;
   loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub key-hex {𝓁} : key-hex-given {𝓁, _}
+key-hex = record {
+  loop-b = λ now. now.text ++ hex now.b-iterator ≡ hex now.bytes.now;
 }

@@ -1,3 +1,4 @@
+pub mod Ed25519
 pub mod Signers
 from Rattle.sha256.specs use sha256
 from Prim.Native.Nat use suc, zero
@@ -9,7 +10,9 @@ from native.List use get_elem?
 from RattleGenerated.Prelude use eqb, ltb, leb
 from Rattle.core.specs.Text.Bytes use Lacks
 from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp
-from RattleGenerated.Prelude use cond, ◌||◌, ◌&&◌
+from RattleGenerated.Prelude use cond, not, ◌||◌, ◌&&◌, ◌/◌
+from Rattle.ed25519.specs use Accepts, Point, add, basepoint, bytes_of, decode, encode as point_bytes, is_of_small_order, multiply, number, order
+from Rattle.sha2_512.specs use sha512
 
 abbrev pub Bytes : Type 0
 Bytes = List ℕ
@@ -117,3 +120,47 @@ Head body origin size root extra = OneLine origin × (length root ≡ 32) × Ext
 
 abbrev pub Before : Bytes → ℕ → Type 0
 Before xs sep = Lacks xs sep 0 (length xs)
+
+-- ---- Keys of Ed25519
+
+abbrev pub same : Bytes → Bytes → Bool
+same = list_eq (λ a b. is_eq (nat_cmp a b))
+
+abbrev pub digit : ℕ → ℕ
+digit n = cond (ltb n 10) (48 + n) (87 + n)
+
+abbrev pub hex : Bytes → Bytes
+hex [] = []
+hex (x ∷ xs) = digit (x / 16) ∷ digit (x % 16) ∷ hex xs
+
+-- C2SP signed-note: the id is the start of a hash of the name, a line feed, the type of the key (1) and the key.
+abbrev pub key_id : (name public : Bytes) → Bytes
+key_id name public = take 4 (sha256 (name ++ [ 10, 1 ] ++ public))
+
+abbrev pub KeyText : (text name id public : Bytes) → Type 0
+KeyText text name id public = Name name × (length public ≡ 32) × (id ≡ key_id name public)
+    × (text ≡ name ++ [ 43 ] ++ hex id ++ [ 43 ] ++ b64 (1 ∷ public))
+
+abbrev pub lookup : (name id public : Bytes) → Lookup
+lookup name id public n i = cond (same n name && same i id) (Some (1 ∷ public)) None
+
+-- `Accepts` of ratchet, RFC 8032 section 5.1.7, as a test. `Ed25519.accepts-is` shows that it is the same.
+abbrev pub equation : (public body sig : Bytes) → Option Point → Option Point → Bool
+equation public body sig None c = false
+equation public body sig (Some k) None = false
+equation public body sig (Some k) (Some c) =
+    let challenge = bytes_of (number (sha512 (take 32 sig ++ public ++ body)) % order) in
+    not (is_of_small_order k) && not (is_of_small_order c) && ltb (number (drop 32 sig)) order
+    && same (point_bytes (multiply (drop 32 sig) basepoint)) (point_bytes (add c (multiply challenge k)))
+
+abbrev pub accepts : (public body sig : Bytes) → Bool
+accepts public body sig = eqb (length sig) 64 && equation public body sig (decode public) (decode (take 32 sig))
+
+abbrev pub Has : Sig → List Sig → Type 0
+Has s [] = ⊥
+Has s (x ∷ xs) = (s ≡ x) ⊎ Has s xs
+
+-- The input is this text and signatures, and one of them has this name and id and is a good one of this key.
+abbrev pub SignedWith : (name id public raw body : Bytes) → Type 0
+SignedWith name id public raw body = (ss : List Sig) × Signed raw body ss
+    × (sig : Bytes) × Has (name, id ++ sig) ss × (length sig ≡ 64) × Accepts public body sig

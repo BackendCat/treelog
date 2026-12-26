@@ -6,8 +6,10 @@ from native.List use take-append-drop, lengths
 from std.List use append_assoc, append-nil
 use Rattle.treelog_note.crate.needs as needs
 from RattleGenerated.Prelude use ◌∷◌, ◌+◌
+from Rattle.treelog_note.specs.Ed25519 use signed
+from std.Path use ◌∙◌
 from Rattle.treelog_note.specs use lines, line, ValidList, Valid, Sig
-from RattleGenerated.Prelude use [], List, ◌++◌, ◌≡◌, refl
+from RattleGenerated.Prelude use [], List, true, false, ◌++◌, ◌≡◌, refl
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_take
 
 pub clean-loop-c-preserved {𝓁} : needs.clean-loop-c-preserved-goal {𝓁}
@@ -36,13 +38,34 @@ extensions-loop-rest-preserved known tail =
     known.loop-rest.invariant (known.in-Some.field-0.0.now ∷ tail.0, (grind, tail.1), grind (tail.2, append_assoc))
 
 pub checkpoint-returns {𝓁} : needs.checkpoint-returns-goal {𝓁}
-checkpoint-returns gen known p got =
+checkpoint-returns gen known c got =
     let v = known.open-body.ensures.value _ known.in-Some.is in
     let h = known.head-h.ensures.value _ known.in-Some-head.is in
-    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got), grind (with_lists, h.0, got), grind, grind_qf got)
+    let first : known.in-Some-head.field-0.0.now ≡ known.args.origin.now = grind with_lists in
+    let named = rw first at h in
+    (grind_qf (v, got), grind_qf (named, got), grind_qf (first, got), grind (with_lists, h.0, got), grind, grind_qf got)
 
 pub tree_head-returns {𝓁} : needs.tree_head-returns-goal {𝓁}
-tree_head-returns gen known p got =
+tree_head-returns gen known c got =
     let v = known.note-body.ensures.value _ known.in-Some.is in
     let h = known.head-h.ensures.value _ known.in-Some-head.is in
-    (grind_qf (v, got), grind_qf (h, got), grind (with_lists, got), grind_qf got)
+    let first : known.in-Some-head.field-0.0.now ≡ known.args.header.now = grind with_lists in
+    let named = rw first at h in
+    (grind_qf (v, got), grind_qf (named, got), grind_qf (first, got), grind_qf got)
+
+pub key-impl-Key-checkpoint-returns {𝓁} : needs.key-impl-Key-checkpoint-returns-goal {𝓁}
+key-impl-Key-checkpoint-returns known c got =
+    let self = known.args.self.now in
+    let r = known.checkpoint.ensures.value c got in
+    let first : known.deref.result.now ≡ self.name = grind with_lists in
+    let full : known.deref-2.result.now ≡ 1 ∷ self.public = grind with_lists in
+    let hit = rw full at r.5 in
+    (signed self.name self.id self.public known.args.raw.now c.body.now true c.keys r.0 hit, rw first at r.1, r.2 ∙ first)
+
+pub key-impl-Key-tree_head-returns {𝓁} : needs.key-impl-Key-tree_head-returns-goal {𝓁}
+key-impl-Key-tree_head-returns known c got =
+    let self = known.args.self.now in
+    let r = known.tree_head.ensures.value c got in
+    let full : known.deref.result.now ≡ 1 ∷ self.public = grind with_lists in
+    let hit = rw full at r.3 in
+    (signed self.name self.id self.public known.args.raw.now c.body.now false c.keys r.0 hit, r.1, r.2)
