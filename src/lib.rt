@@ -2,6 +2,7 @@
 #![total]
 
 use sha256::sha256;
+ghost { from Rattle.treelog.specs.Generate use route, mth };
 ghost { from Rattle.sha256.specs use sha256 as digest };
 
 pub fn leaf(entry: &[u8]) -> [u8; 32]
@@ -34,7 +35,8 @@ fn split(n: usize) -> usize
 }
 
 pub fn root(entries: &[Vec<u8>]) -> [u8; 32]
-    ensures { (fuel : ℕ) → length entries.now < fuel → result ≡ specs.root_of specs.rfc fuel entries.now }
+    ensures value { result ≡ mth entries.now }
+    ensures all { (fuel : ℕ) → length entries.now < fuel → result ≡ specs.root_of specs.rfc fuel entries.now }
 {
     let n = entries.len();
     if n == 0 { return sha256(&[]); }
@@ -113,3 +115,42 @@ pub fn verify_inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8], exp
 
 #[cfg(test)]
 mod vectors;
+
+fn generate(prefix: bool, known: bool, m: usize, entries: &[Vec<u8>]) -> Vec<[u8; 32]>
+    requires { (0 < m) × (m ≤ length entries.now) }
+    ensures { (f : ℕ) → length entries.now < f → result ≡ route f prefix known m entries.now }
+{
+    let n = entries.len();
+    if n == 1 || (prefix && m == n) {
+        let mut path = Vec::new();
+        if !known { path.push(root(entries)); }
+        return path;
+    }
+    let k = split(n);
+    if m <= k {
+        let mut path = generate(prefix, known, m, &entries[..k]);
+        path.push(root(&entries[k..]));
+        return path;
+    }
+    let mut path = generate(prefix, if prefix { false } else { known }, m - k, &entries[k..]);
+    path.push(root(&entries[..k]));
+    path
+}
+
+pub fn inclusion_path(i: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
+    ensures { (f : ℕ) → length entries.now < f → result ≡ cond (ltb i (length entries.now)) (Some (route f false true (i + 1) entries.now)) None }
+{
+    if i >= entries.len() { return None; }
+    Some(generate(false, true, i + 1, entries))
+}
+
+pub fn consistency_path(m: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
+    ensures {
+        (f : ℕ) → length entries.now < f → result ≡ cond (leb m (length entries.now))
+          (Some (cond (eqb m 0) [] (route f true true m entries.now))) None
+    }
+{
+    if m > entries.len() { return None; }
+    if m == 0 { return Some(Vec::new()); }
+    Some(generate(true, true, m, entries))
+}

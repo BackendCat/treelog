@@ -9,3 +9,6 @@ ascend-size i n path start = n
 
 abbrev pub sub-size : ℕ → ℕ → Bool → RefValue (List ℕ) → RefValue (List (List ℕ)) → ℕ
 sub-size m n known old path = n
+
+abbrev pub generate-size : Bool → Bool → ℕ → RefValue (List (List ℕ)) → ℕ
+generate-size prefix known m entries = length entries.now

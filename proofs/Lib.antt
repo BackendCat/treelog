@@ -3,6 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto, with_lists, with_powers
 from Rattle.treelog.specs use bounds
+from Rattle.treelog.specs.Generate use step, expand
 
 from Prim.Native.Nat use log2, suc, zero
 from RattleGenerated.Prelude use usize_bits, List, length, take, drop, ℕ, ◌-◌, ◌^◌, ◌<◌, ◌≤◌, ◌≡◌, ◌∷◌, [], refl
@@ -17,7 +18,7 @@ from RattleGenerated.Prelude use ◌++◌
 pub last-first : (xs : List (List ℕ)) (x : List ℕ) → reverse (xs ++ [ x ]) ≡ x ∷ reverse xs
 last-first xs x = reverse-append xs [ x ]
 
-pub ruleset default_tactic = (auto, with_lists, with_powers, bounds, last-first)
+pub ruleset default_tactic = (auto, with_lists, with_powers, bounds, last-first, expand)
 
 pub split-overflow_sub-bits-2 {𝓁} : needs.split-overflow_sub-bits-2-goal {𝓁}
 split-overflow_sub-bits-2 known = grind_qf (known.leading_zeros.ensures.value.above_one (omega known.requires))
@@ -33,8 +34,18 @@ join (x ∷ []) f big ok = absurd (omega big)
 join (x ∷ y ∷ xs) zero big ok = absurd (omega ok)
 join (x ∷ y ∷ xs) (suc f) big ok = rw (let same : suc f - 1 ≡ f = omega in same) refl
 
-pub root-returns {𝓁} : needs.root-returns-goal {𝓁}
-root-returns known fuel ok =
-    let l = known.root.ensures.value (fuel - 1) (grind (lengths, ok)) in
-    let r = known.root-2.ensures.value (fuel - 1) (grind (lengths, ok)) in
+pub root-returns-clause-all {𝓁} : needs.root-returns-clause-all-goal {𝓁}
+root-returns-clause-all known fuel ok =
+    let l = known.root.ensures.all (fuel - 1) (grind (lengths, ok)) in
+    let r = known.root-2.ensures.all (fuel - 1) (grind (lengths, ok)) in
     grind_qf (l, r, join known.args.entries.now fuel grind_qf ok)
+
+pub generate-returns-then-m-k {𝓁} : needs.generate-returns-then-m-k-goal {𝓁}
+generate-returns-then-m-k known f ok =
+    let part = known.generate-path.ensures.value (f - 1) (grind (lengths, ok)) in
+    grind_qf (part, step f known.args.prefix known.args.known known.args.m known.args.entries.now (omega ok))
+
+pub generate-returns {𝓁} : needs.generate-returns-goal {𝓁}
+generate-returns known f ok =
+    let part = known.generate-path-2.ensures.value (f - 1) (grind (lengths, ok)) in
+    grind_qf (part, step f known.args.prefix known.args.known known.args.m known.args.entries.now (omega ok))

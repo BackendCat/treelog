@@ -1,6 +1,7 @@
 pub mod Tree
 pub mod Inclusion
 pub mod Prefix
+pub mod Generate
 from Prim.Native.Nat use log2, suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.sha256.specs use sha256, hash_blocks, compress, initial, bytes_of_words
 pub from Rattle.treelog.specs.Tree use Hashing, root_of

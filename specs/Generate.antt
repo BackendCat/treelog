@@ -1,0 +1,152 @@
+-- The definition of PATH and SUBPROOF. m is a count (index + 1 for PATH).
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, true, false, cond, eqb, leb, ltb, Some, None, ◌&&◌, ◌||◌
+from Rattle.treelog.specs use rfc, split, bounds, Bytes, Path, inclusion, ascend, sub, Consistent
+from Rattle.treelog.specs.Tree use root_of, node, leaf, at_take, at_drop
+from Rattle.treelog.specs.Prefix use shared
+from native.List use length, take, drop, lengths, get_elem?, take-take, take-length, drop-take
+from std.List use [], reverse, reverse-append, ◌∷◌, ◌++◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub mth : Path → Bytes
+mth xs = root_of rfc (suc (length xs)) xs
+
+stable : (f g : ℕ) (xs : Path) → length xs < f → length xs < g → root_of rfc f xs ≡ root_of rfc g xs
+stable zero g xs fit enough = absurd (omega fit)
+stable (suc f) zero xs fit enough = absurd (omega enough)
+stable (suc f) (suc g) [] fit enough = refl
+stable (suc f) (suc g) (x ∷ []) fit enough = refl
+stable (suc f) (suc g) (x ∷ y ∷ ys) fit enough =
+    let xs = x ∷ y ∷ ys in
+    let k = split (length xs) in
+    let b = bounds (length xs) omega in
+    let l = stable f g (take k xs) (grind (lengths, fit, b.1)) (grind (lengths, enough, b.1)) in
+    let r = stable f g (drop k xs) (grind (lengths, fit, b.0)) (grind (lengths, enough, b.0)) in
+    cc (l, r)
+
+pub expand : (xs : Path) → 1 < length xs →
+    mth xs ≡ node rfc (mth (take (split (length xs)) xs)) (mth (drop (split (length xs)) xs))
+expand [] big = absurd (omega big)
+expand (x ∷ []) big = absurd (omega big)
+expand (x ∷ y ∷ ys) big =
+    let xs = x ∷ y ∷ ys in
+    let n = length xs in
+    let k = split n in
+    let b = bounds n big in
+    let l = stable n (suc (length (take k xs))) (take k xs) (grind (lengths, b.1)) omega in
+    let r = stable n (suc (length (drop k xs))) (drop k xs) (grind (lengths, b.0)) omega in
+    cc (l, r)
+
+abbrev pub route : ℕ → Bool → Bool → ℕ → Path → Path
+route zero prefix known m xs = []
+route (suc f) prefix known m xs =
+    let n = length xs in
+    let k = split n in
+    let l = take k xs in
+    let r = drop k xs in
+    cond (eqb n 1 || (prefix && eqb m n))
+      (cond known [] [ mth xs ])
+      (cond (leb m k)
+        (route f prefix known m l ++ [ mth r ])
+        (route f prefix (cond prefix false known) (m - k) r ++ [ mth l ]))
+
+pub step : (f : ℕ) (prefix known : Bool) (m : ℕ) (xs : Path) → 0 < f →
+    let n = length xs in
+    let k = split n in
+    let l = take k xs in
+    let r = drop k xs in
+    route f prefix known m xs ≡ cond (eqb n 1 || (prefix && eqb m n))
+      (cond known [] [ mth xs ])
+      (cond (leb m k)
+        (route (f - 1) prefix known m l ++ [ mth r ])
+        (route (f - 1) prefix (cond prefix false known) (m - k) r ++ [ mth l ]))
+step zero prefix known m xs ok = absurd (omega ok)
+step (suc f) prefix known m xs ok = rw (let e : suc f - 1 ≡ f = omega in e) refl
+
+-- No separation assumption is needed to check an honest path.
+pub check-path : (f i : ℕ) (xs : Path) (e : Bytes) → length xs < f → i < length xs →
+    get_elem? xs i ≡ Some e →
+    inclusion i (length xs) (route f false true (i + 1) xs) e ≡ Some (mth xs)
+check-path zero i xs e fit ok got = absurd (omega fit)
+check-path (suc f) i [] e fit ok got = absurd (omega ok)
+check-path (suc f) zero (x ∷ []) e fit ok got = cc got
+check-path (suc f) (suc i) (x ∷ []) e fit ok got = absurd (omega ok)
+check-path (suc f) i (x ∷ y ∷ ys) e fit ok got =
+    let xs = x ∷ y ∷ ys in
+    let n = length xs in
+    let k = split n in
+    let l = take k xs in
+    let r = drop k xs in
+    let b = bounds n omega in
+    let cases : (i < k) ⊎ (k ≤ i) = omega in
+    elim cases [
+      inl lt ↦
+        let len : length l ≡ k = grind (lengths, b.1) in
+        let ih = check-path f i l e (omega (len, b.1, fit)) (omega (len, lt)) (at_take k i xs lt ∙ got) in
+        let path = route f false true (i + 1) l in
+        let p : reverse (route (suc f) false true (i + 1) xs) ≡ mth r ∷ reverse path =
+             grind_qf (lt, reverse-append path [ mth r ]) in
+        rw p (grind_qf (ok, lt, len, ih, expand xs omega))
+    | inr ge ↦
+        let len : length r ≡ n - k = grind lengths in
+        let ih = check-path f (i - k) r e (omega (len, b.0, fit)) (omega (len, ok, ge)) (at_drop k i xs ge ∙ got) in
+        let path = route f false true (i - k + 1) r in
+        let shift : i + 1 - k ≡ i - k + 1 = omega ge in
+        let p : reverse (route (suc f) false true (i + 1) xs) ≡ mth l ∷ reverse path =
+             grind_qf (ge, shift, reverse-append path [ mth l ]) in
+        rw p (grind_qf (ok, ge, len, ih, expand xs omega))
+    ]
+
+pub check-sub : (f m : ℕ) (xs : Path) (known : Bool) (seed : Bytes) →
+    length xs < f → 0 < m → m ≤ length xs → (known ≡ true → seed ≡ mth (take m xs)) →
+    sub m (length xs) known seed (reverse (route f true known m xs)) ≡ Some (mth (take m xs), mth xs)
+check-sub zero m xs known seed fit pos le supplied = absurd (omega fit)
+check-sub (suc f) m xs known seed fit pos le supplied =
+    let n = length xs in
+    let cases : (m ≡ n) ⊎ (m < n) = omega le in
+    elim cases [
+      inl eq ↦
+        let bool : (known ≡ true) ⊎ (known ≡ false) = grind in
+        elim bool [
+          inl given ↦ grind_qf (eq, given, supplied given, take-length xs)
+        | inr unset ↦ grind_qf (eq, unset, take-length xs)
+        ]
+    | inr lt ↦
+      let k = split n in
+      let l = take k xs in
+      let r = drop k xs in
+      let b = bounds n (omega (pos, lt)) in
+      let side : (m ≤ k) ⊎ (k < m) = omega in
+      let big : 1 < n = omega (pos, lt) in
+      elim side [
+        inl left ↦
+          let len : length l ≡ k = grind (lengths, b.1) in
+          let first : take m l ≡ take m xs = grind (take-take m k xs, left) in
+          let ih = check-sub f m l known seed (omega (len, fit, b.1)) pos (omega (left, len))
+                        (λ given. cc (supplied given, first)) in
+          let path = route f true known m l in
+          let p : reverse (route (suc f) true known m xs) ≡ mth r ∷ reverse path =
+             grind_qf (lt, left, big, reverse-append path [ mth r ]) in
+          rw p (grind_qf (left, lt, len, first, ih, expand xs big))
+      | inr right ↦
+          let len : length r ≡ n - k = grind lengths in
+          let ih = check-sub f (m - k) r false seed (omega (len, fit, b.0)) (omega right)
+                     (omega (lt, len)) (λ unset. absurd (cc unset)) in
+          let path = route f true false (m - k) r in
+          let p : reverse (route (suc f) true known m xs) ≡ mth l ∷ reverse path =
+             grind_qf (lt, right, big, reverse-append path [ mth l ]) in
+          let old : length (take m xs) ≡ m = grind (lengths, le) in
+          let first : mth (take m xs) ≡ node rfc (mth l) (mth (take (m - k) r)) =
+             grind (expand (take m xs) (omega (old, right, b.0)), old, shared m n right le,
+                    right, take-take k m xs, drop-take k m xs) in
+          rw p (grind_qf (right, lt, len, first, ih, expand xs big))
+      ]
+    ]
+
+pub check-prefix : (f m : ℕ) (xs : Path) → length xs < f → m ≤ length xs →
+    Consistent m (length xs) (cond (eqb m 0) [] (route f true true m xs)) (mth (take m xs)) (mth xs)
+check-prefix f zero [] fit le = (le, λ eq. (refl, refl, λ both. refl), λ pos. absurd (omega pos))
+check-prefix f zero (x ∷ xs) fit le = (le, λ eq. (refl, refl, λ both. absurd (omega both)), λ pos. absurd (omega pos))
+check-prefix f (suc m) xs fit le = (le, λ eq. absurd (omega eq),
+    λ pos. rw (let nz : eqb (suc m) 0 ≡ false = grind in nz) (check-sub f (suc m) xs true (mth (take (suc m) xs)) fit pos le (λ given. refl)))
