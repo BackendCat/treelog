@@ -4,6 +4,23 @@ About version 0.1.1. *Proof*: AnTT checked the contract or theorem that is named
 
 **The proofs say what a yes means, and hardly ever that it comes.** A program that refuses every note keeps the proofs about notes. That good ones are taken is tested.
 
+## From saved files to the status of go_sum
+
+| Step in [the example](../examples/go_sum/src/main.rt) | How we know |
+|---|---|
+| Supply the requested name, pinned key and files. | caller, key and system trusted |
+| Split the lookup into index, record and head. Read the paths and pass the right parts on. | tested |
+| Check the signed heads and decode the paths. | proved for accepted inputs by `tree_head` and [hashes](../note/src/lib.rt) |
+| Require consistency, inclusion and a matching prefix together. | proved both ways by `assess` and [Matches](../examples/go_sum/specs/Lib.antt) |
+| Print the record and return 0 for success, 1 for failure or 2 for missing arguments. | tested, with system calls trusted |
+
+For the given checkpoints, the old tree must agree with the newer one.
+The record at the given index must belong to that same newer size and
+root. Its bytes must start with the argument with every `@` changed to a
+space and one space added at the end. Use the full `MODULE@VERSION`.
+A name alone can match a different version. Passing the wrong record
+to the printer could still give a misleading success.
+
 ## Promises
 
 **Know that an entry is in the log**
@@ -52,7 +69,7 @@ About version 0.1.1. *Proof*: AnTT checked the contract or theorem that is named
 
 | Promise | Held by | Where |
 |---|---|---|
-| Size and root are used from one and the same signed head | nothing: keep the `Checkpoint` whole. With a size from elsewhere a yes means nothing | |
+| The caller keeps each signed size and root together | caller responsibility for the library, tested for the example up to `assess` | `Checkpoint` |
 | A head that was saved as it came is read again by the same key | proof, since a call depends on nothing else | |
 | After the log changes its key, the saved head needs the old one | not promised: keep the old key until a head of the new one was held against the saved head | |
 | Each head that `follow` calls `Newer` keeps all that the ones before had | proof for each step. Nobody wrote the theorem about many steps | `Prefix.append-only` |
@@ -81,7 +98,7 @@ Only treelog takes sizes from 2^63 to 2^64 - 1.
 - **That the root of a signed head belongs to any list.** A log can sign 32 random bytes. Then no path leads there, as far as SHA-256 holds, but nobody can prove it to you.
 - **That others see the same log.** Compare heads with them, or use witnesses, which treelog doesn't check.
 - **That a head is new.** A server can send an old one for ever. A head has no time in it. Alert when the size stays the same for too long.
-- **That the entry is about what you asked.** Read it. The example does.
+- **That the entry is about what you asked.** Read it. The example checks its prefix.
 - **A reason for a no.** Each call says only `None` or `false`.
 - **That every note that the standard allows is taken.** Known: not with more than 100 signatures, and not if a second good signature repeats name and id in a checkpoint, which the standard forbids.
 - **What a `Verifier` of your own means.** The proofs then speak of the check that you wrote down. `Key` is the only one here.
