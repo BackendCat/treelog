@@ -3,7 +3,7 @@
 Is a Go module checksum record in the public log?
 `treelog` checks the record against a signed tree head (the log's size and root hash) and checks that the earlier entries still match.
 
-**The example checks only the Ed25519 signature.** It skips the ML-DSA-44 signature that newer Go versions also require. Use Go to check a module download. For your own log, get the key from a trusted source and check the signed head before using its root.
+**The example checks only Ed25519.** Use Go for module downloads. For your own log, trust the key first and verify the signed head before using its root.
 
 To use it in your own Rattle project, copy the [complete example](docs/first-use.md) and build it. Before you move to a newer version, read [the 1.x contract](docs/stable.md).
 
@@ -176,7 +176,7 @@ The first two hold unless two different texts among those hashed for them have t
 ## Limits
 
 - **It can't know that a log is honest.** A key can sign any root, and two people can get different ones. Compare heads with others for that.
-- **Only plain Ed25519 signatures** (type 1), not those of witnesses, of certificate logs, or ML-DSA-44. Go 1.26.12, 1.27.5 and later also ask for an ML-DSA-44 signature from sum.golang.org, so they check more than the example.
+- **Only plain Ed25519 signatures** (type 1). Go 1.26.12 and 1.27.5 also require ML-DSA-44 for sum.golang.org by default. Builds with Go Cryptographic Module v1.0.x omit that check.
 - **The library fetches nothing.** The Python [tile example](examples/go_sum/tiles.py) constructs paths outside the proof. [fetch.py](examples/go_sum/fetch.py) uses Go's separate `tile/8` prefix. Its curl reader stops on HTTP errors, including a missing partial tile.
 - The library holds its inputs in memory, so limit the size of what you download. It refuses notes with more than 100 signatures.
 
