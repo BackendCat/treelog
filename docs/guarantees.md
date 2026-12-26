@@ -9,7 +9,7 @@ About version 0.1.2. *Proof*: AnTT checked the contract or theorem that is named
 | Step in [the example](../examples/go_sum/src/main.rt) | How we know |
 |---|---|
 | Supply the requested name, pinned key and files. | caller, key and system trusted |
-| Split the lookup into index, record and head. Read the paths and pass the right parts on. | tested |
+| Split the lookup into index, record and head. Require four readable files, including an empty consistency file at equal sizes. Pass the right parts on. | tested |
 | Check the signed heads and decode the paths. | proved for accepted inputs by `tree_head` and [hashes](../note/src/lib.rt) |
 | Require consistency, inclusion and a matching prefix together. | proved both ways by `assess` and [Matches](../examples/go_sum/specs/Lib.antt) |
 | Print the record and return 0 for success, 1 for failure or 2 for missing arguments. | tested, with system calls trusted |
@@ -38,7 +38,7 @@ to the printer could still give a misleading success.
 | Promise | Held by | Where |
 |---|---|---|
 | If `consistent` says yes, and the newer root is the one of a list of that size, the older root is the one of the beginning of this list. Unless SHA-256 fails | proof | `Prefix.old-root` |
-| If both roots are of lists, the older list is the beginning of the newer | proof | `Prefix.append-only` |
+| If `consistent` says yes and both roots come from lists of the stated sizes, the older list is the beginning of the newer unless SHA-256 fails | proof | `Prefix.append-only` |
 | A path that `consistency_path` makes is accepted, for each beginning, also the empty one and the whole | proof | `Generate.check-prefix` |
 | `follow` says `Older` for a smaller log with a consistent path, so that a program doesn't save it | proof | `follow` |
 | `follow` says `None` only if `consistent` refuses, from the smaller to the larger | proof | `follow` |
@@ -72,11 +72,11 @@ to the printer could still give a misleading success.
 | The caller keeps each signed size and root together | caller responsibility for the library, tested for the example up to `assess` | `Checkpoint` |
 | A head that was saved as it came is read again by the same key | proof, since a call depends on nothing else | |
 | After the log changes its key, the saved head needs the old one | not promised: keep the old key until a head of the new one was held against the saved head | |
-| Each head that `follow` calls `Newer` keeps all that the ones before had | proof for each step. Nobody wrote the theorem about many steps | `Prefix.append-only` |
+| For two actual trees of the stated sizes under the hash assumption below, a `Newer` step of `follow` keeps the previous entries | proof for each step. Nobody wrote the theorem about many steps | `Prefix.append-only` |
 
 ## Beside Go
 
-`tests/judge` asks treelog and golang.org/x/mod 0.44.0 the same questions. What treelog takes, Go takes. Go also takes:
+`tests/judge` asks treelog and golang.org/x/mod 0.44.0 the same questions. On the tested cases within the shared size range, Go accepted what treelog accepted. Go also took:
 
 - unused bits in base64 that aren't zero, and capital letters in the id of a key. The standard forbids both.
 - a tree without entries that has another root than the one of RFC 6962, and an empty line behind the root.
@@ -95,7 +95,7 @@ Only treelog takes sizes from 2^63 to 2^64 - 1.
 
 ## What we do not promise
 
-- **That the root of a signed head belongs to any list.** A log can sign 32 random bytes. Then no path leads there, as far as SHA-256 holds, but nobody can prove it to you.
+- **That the root of a signed head belongs to any list.** A signature on a size and root says nothing about the existence of a list with those properties.
 - **That others see the same log.** Compare heads with them, or use witnesses, which treelog doesn't check.
 - **That a head is new.** A server can send an old one for ever. A head has no time in it. Alert when the size stays the same for too long.
 - **That the entry is about what you asked.** Read it. The example checks its prefix.

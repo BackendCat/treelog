@@ -20,12 +20,20 @@ files = {name: (DATA / name).read_bytes() for name in ("lookup", "latest", "incl
 def run(changed, module=MODULE):
     with tempfile.TemporaryDirectory() as folder:
         for name, content in (files | changed).items():
-            (pathlib.Path(folder) / name).write_bytes(content)
+            if content is not None:
+                (pathlib.Path(folder) / name).write_bytes(content)
         done = subprocess.run([PROGRAM, module, folder], capture_output=True, timeout=20)
     return done.returncode, done.stdout.decode()
 
 
 assert run({}) == (0, GOOD)
+assert subprocess.run([PROGRAM], capture_output=True, timeout=20).returncode == 2
+# At equal sizes an empty consistency path is valid. A failed read is still an error.
+equal = files["lookup"].split(b"\n\n", 1)[0] + b"\n\n" + files["latest"]
+assert run({"lookup": equal, "consistency": None}) == (1, "")
+assert run({"lookup": equal, "consistency": b""}) == (
+    0, GOOD.split("Its first")[0] + "Both heads cover the same entries.\n"
+)
 count = passed = 0
 for name, content in files.items():
     # The second signature, of ML-DSA, is of a key that the example doesn't know.

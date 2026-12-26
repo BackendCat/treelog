@@ -29,11 +29,12 @@ Its first 74886601 are as they were in an older head.
 ```
 
 The older signed head comes from the [lookup response](examples/go_sum/data/lookup) saved on 2026-12-26.
-The client checks the two heads and the record.
+The client reads all four files, even when a path is empty. It checks both heads and the record.
+Use the full `MODULE@VERSION`. A bare module can match any version.
 
 <!-- example: examples/go_sum/src/main.rt 22-37 -->
 ```rust
-/// `now` is a newer head of the log. The two proofs belong to its tree.
+/// `now` is the comparison head. Its size may equal the lookup size.
 fn checked<'a>(
     lookup: &'a [u8],
     now: &Checkpoint<'_>,
@@ -159,8 +160,8 @@ Save to a new file and rename it. If the saved head is gone or can't be read, te
 
 In a build with proofs, for every input:
 
-- **If `verify_inclusion` says yes** and the root is that of some list of entries, the list has this entry at this index.
-- **If `consistent` says yes** and the newer root is that of some list, the older root is that of the beginning of this list.
+- **If `verify_inclusion` says yes** and the root is that of a list with the stated size, the list has this entry at this index.
+- **If `consistent` says yes** and the newer root is that of a list of the stated size, the older root is that of the beginning of this list.
 - **If a `Key` gives a head,** the input holds a good Ed25519 signature of this key for exactly the text that size and root are read from.
 - **Paths that treelog makes are accepted** by its own checks.
 - **No input makes a call panic or run for ever,** short of too little memory.
@@ -171,7 +172,7 @@ The first two hold unless two different texts among those hashed for them have t
 
 - **It can't know that a log is honest.** A key can sign any root, and two people can get different ones. Compare heads with others for that.
 - **Only plain Ed25519 signatures** (type 1), not those of witnesses, of certificate logs, or ML-DSA-44. Go 1.26.12, 1.27.5 and later also ask for an ML-DSA-44 signature from sum.golang.org, so they check more than the example.
-- **The library fetches nothing.** The Python [tile example](examples/go_sum/tiles.py) constructs paths outside the proof. [fetch.py](examples/go_sum/fetch.py) uses Go's separate `tile/8` prefix.
+- **The library fetches nothing.** The Python [tile example](examples/go_sum/tiles.py) constructs paths outside the proof. [fetch.py](examples/go_sum/fetch.py) uses Go's separate `tile/8` prefix. Its curl reader stops on HTTP errors, including a missing partial tile.
 - All is held in memory, so limit the size of what you download. A note can have 100 signatures.
 
 ## Compared to
@@ -190,3 +191,5 @@ Did it find something, or miss something? [Tell us](https://github.com/BackendCa
 ## License
 
 MIT, see [LICENSE](LICENSE). The test vectors in `src/vectors.rt` are from transparency-dev/merkle, [Apache-2.0](licenses/transparency-dev-merkle.txt).
+
+AI agents (Claude and Codex) wrote the code, the proofs and the texts. [docs/guarantees.md](docs/guarantees.md) says what is proved, what is tested and what is trusted.

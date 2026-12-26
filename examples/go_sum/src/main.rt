@@ -19,7 +19,7 @@ struct Answer<'a> {
     then: Checkpoint<'a>,
 }
 
-/// `now` is a newer head of the log. The two proofs belong to its tree.
+/// `now` is the comparison head. Its size may equal the lookup size.
 fn checked<'a>(
     lookup: &'a [u8],
     now: &Checkpoint<'_>,
@@ -78,9 +78,13 @@ fn main() -> u8 {
         eprintln!("usage: go_sum MODULE@VERSION FOLDER");
         return 2;
     };
-    let file = |name: &str| fs::read(format!("{folder}/{name}")).unwrap_or_default();
-    let (lookup, latest) = (file("lookup"), file("latest"));
-    let (Some(inclusion), Some(consistency)) = (hashes(&file("inclusion")), hashes(&file("consistency"))) else {
+    let file = |name: &str| fs::read(format!("{folder}/{name}"));
+    let (Ok(lookup), Ok(latest), Ok(inclusion), Ok(consistency)) =
+        (file("lookup"), file("latest"), file("inclusion"), file("consistency")) else {
+        eprintln!("cannot read all four files");
+        return 1;
+    };
+    let (Some(inclusion), Some(consistency)) = (hashes(&inclusion), hashes(&consistency)) else {
         eprintln!("a proof is damaged");
         return 1;
     };
@@ -92,7 +96,11 @@ fn main() -> u8 {
         Ok(answer) => {
             print!("{}", String::from_utf8_lossy(answer.record));
             println!("is entry {} of the {} that sum.golang.org signed.", answer.index, now.size);
-            println!("Its first {} are as they were in an older head.", answer.then.size);
+            if answer.then.size == now.size {
+                println!("Both heads cover the same entries.");
+            } else {
+                println!("Its first {} are as they were in an older head.", answer.then.size);
+            }
             0
         }
         Err(reason) => {

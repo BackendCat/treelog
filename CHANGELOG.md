@@ -4,6 +4,8 @@
 
 Use the Python example to build paths from C2SP hash tiles. It checks exact lengths and tries a full tile when a partial tile is missing. The Rattle API and signature support stay the same.
 The Go example checks both paths and the requested prefix in its proof.
+It now refuses an unreadable file even when an empty path would work.
+At equal sizes it no longer calls one head older.
 
 ## 0.1.1 - 2026-12-26
 
