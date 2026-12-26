@@ -78,6 +78,9 @@ jobs:
       - name: The example on recorded data, whole and damaged
         run: python tests/example.py bazel-bin/examples/go_sum/go_sum
 
+      - name: Check paths from partial and complete tiles
+        run: python examples/go_sum/test_tiles.py bazel-bin/tests/driver/driver
+
       - name: The same questions to treelog and to the go command's own code
         run: tests/judge/run.sh
 
