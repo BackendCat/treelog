@@ -2,7 +2,7 @@
 
 This caller uses treelog `v1.0.0`. The first index is zero. A one-entry tree needs no siblings. The 32-byte root here comes from a known line. In service, authenticate the checkpoint first. A false result alone cannot tell you whether the path or the entry is wrong.
 
-Start in an empty directory on x86-64 Linux with AVX2. Use Bash, Git, GCC, Python 3, curl,
+Start in an empty directory on x86-64-v3 Linux. Use Bash, Git, GCC, Python 3, curl,
 GNU tar, zstd, sha256sum and Bazelisk installed as `bazel`. The compiler
 archive is the unofficial Rattle build used in CI. The root module supplies
 all overrides, including those needed by dependencies.

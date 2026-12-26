@@ -44,7 +44,7 @@ save format.
 
 ## Library and proofs
 
-On x86-64 Linux with AVX2, 1.x keeps these names, signatures and results.
+On x86-64-v3 Linux, 1.x keeps these names, signatures and results.
 
 * [`@treelog//:treelog`](../src/lib.rt) keeps `leaf`, `node`, `root`,
   `inclusion_path`, `consistency_path`, the five checks above and the
