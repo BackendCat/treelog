@@ -57,8 +57,8 @@ fn checked<'a>(
 You need x86-64 Linux with AVX2, a C compiler, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. These lines fetch it and the example, and check the answer from above:
 
 ```sh
-curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.0.tar.gz | tar -xz &&
-  cd treelog-0.1.0 && mkdir -p .cache/upstream &&
+curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v0.1.1.tar.gz | tar -xz &&
+  cd treelog-0.1.1 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
   tar --zstd -xC .cache/upstream &&
   bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 "$PWD/examples/go_sum/data"
@@ -73,21 +73,21 @@ bazel_dep(name = "treelog")
 git_override(
     module_name = "treelog",
     remote = "https://github.com/BackendCat/treelog.git",
-    tag = "v0.1.0",
+    tag = "v0.1.1",
 )
 
 bazel_dep(name = "passhash")
 git_override(
     module_name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.2.0",
+    tag = "v0.3.0",
 )
 
 bazel_dep(name = "ratchet")
 git_override(
     module_name = "ratchet",
     remote = "https://github.com/BackendCat/ratchet.git",
-    tag = "v0.2.0",
+    commit = "e320c70d620b98b5526a4dc93f07e94832b7fdd8",  # v0.4.1
 )
 
 bazel_dep(name = "rattle")

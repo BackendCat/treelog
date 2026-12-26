@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 - 2026-12-26
+
+Check signed notes beside Attested or git-verify-range with one copy of SHA-512.
+Select passhash 0.3.0 and Ratchet 0.4.1 in the root module. The calls and the Go example stay the same.
+
 ## 0.1.0 - 2026-12-26
 
 The first version. [docs/guarantees.md](docs/guarantees.md) lists what it promises, and what holds each promise.

@@ -2,7 +2,7 @@
 
 module(
     name = "treelog",
-    version = "0.1.0",
+    version = "0.1.1",
 )
 
 bazel_dep(name = "rattle")
@@ -11,12 +11,12 @@ local_path_override(
     path = ".cache/upstream/rattle",  # .bazelrc has this path too.
 )
 
-# SHA-256.
+# SHA-256 and SHA-512.
 bazel_dep(name = "passhash")
 git_override(
     module_name = "passhash",
     remote = "https://github.com/BackendCat/passhash.git",
-    tag = "v0.2.0",
+    tag = "v0.3.0",
 )
 
 # Ed25519 and base64.
@@ -24,5 +24,5 @@ bazel_dep(name = "ratchet")
 git_override(
     module_name = "ratchet",
     remote = "https://github.com/BackendCat/ratchet.git",
-    tag = "v0.2.0",
+    commit = "e320c70d620b98b5526a4dc93f07e94832b7fdd8",  # v0.4.1
 )
