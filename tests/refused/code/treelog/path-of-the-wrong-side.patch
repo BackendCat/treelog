@@ -1,4 +1,4 @@
-Refused: generate
+Refused: known.borrow-push-then-m-k.new ≡ route f
 A path is made with the hash of the side that holds the entry.
 
 --- a/src/lib.rt

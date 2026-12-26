@@ -1,4 +1,4 @@
-Refused: `split`
+Refused: known.bits.result ≡ log2 (known.args.n - 1)
 A tree of 5 entries would be split after 8.
 
 --- a/src/lib.rt

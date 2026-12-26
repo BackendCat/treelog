@@ -15,7 +15,10 @@ WIDTH = 256
 
 
 def get(path):
-    return subprocess.run(["curl", "-sSf", "--max-time", "30", f"{SERVER}/{path}"], check=True, stdout=subprocess.PIPE).stdout
+    done = subprocess.run(["curl", "-sSf", "--max-time", "30", f"{SERVER}/{path}"], stdout=subprocess.PIPE)
+    if done.returncode:
+        sys.exit(f"no answer for {path}")
+    return done.stdout
 
 
 def split(size):
@@ -86,6 +89,8 @@ def escaped(name):
 
 
 def main():
+    if len(sys.argv) != 3:
+        sys.exit("usage: fetch.py MODULE@VERSION FOLDER")
     module, folder = sys.argv[1], pathlib.Path(sys.argv[2])
     lookup = get(f"lookup/{urllib.parse.quote(escaped(module), safe='/@!')}")
     latest = get("latest")
