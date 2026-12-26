@@ -102,3 +102,14 @@ pub fn consistent(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[
     let Some((a, b)) = sub(m, n, true, old, path) else { return false; };
     a == *old && b == *new
 }
+
+/// Compare against a root already authenticated for this size and log.
+pub fn verify_inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8], expected: &[u8; 32]) -> bool
+    ensures { (result ≡ true) ↔ (specs.inclusion i n path.now entry.now ≡ Some expected.now) }
+{
+    let Some(found) = inclusion(i, n, path, entry) else { return false; };
+    found == *expected
+}
+
+#[cfg(test)]
+mod vectors;
