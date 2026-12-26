@@ -1,3 +1,5 @@
+from Rattle.treelog.specs.Root use mth, stable, expand
+from native.List use drop-take
 from Prim.Native.Nat use log2, suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from RattleGenerated.Prelude use Bool, true, false, Some, None, cond, eqb, leb
 from Rattle.treelog.specs use rfc, split, bounds, Bytes, Path, Roots, sub, extend, Consistent
@@ -197,3 +199,64 @@ pub append-only : (S : Bytes → Type 0) → Apart rfc S → (f g m n : ℕ) (xs
 append-only S apart f g zero n xs ys a b path u v wide ok seen = grind (u.0)
 append-only S apart f g (suc m) n xs ys a b path u v wide ok seen =
     prefix S apart f g (suc m) n xs ys a b a true (reverse path) u v omega ok.0 wide (ok.2 omega) seen
+
+-- Even without an old log, the new log determines what its old root was.
+actual : (S : Bytes → Type 0) (g n : ℕ) (ys : Path) (b : Bytes) →
+    Log S g n ys b → b ≡ mth ys
+actual S g n ys b v = sym v.2 ∙ stable g (suc (length ys)) ys (omega (v.0, v.1)) omega
+
+boundary-root : (S : Bytes → Type 0) (g m n : ℕ) (ys : Path) (a b seed : Bytes)
+    (known : Bool) (path : Path) → Log S g n ys b → m ≡ n →
+    sub m n known seed path ≡ Some (a, b) → a ≡ mth (take m ys)
+boundary-root S g m n ys a b seed known path v eq ok =
+    let same = equal-size m known seed path a b (cc (eq, ok)) in
+    cc (same, actual S g n ys b v, take-length ys, v.0, eq)
+
+recover : (S : Bytes → Type 0) → Apart rfc S → (g m n : ℕ) (ys : Path) (a b seed : Bytes)
+    (known : Bool) (path : Path) → Log S g n ys b → 0 < m → m ≤ n →
+    Wide path → sub m n known seed path ≡ Some (a, b) → Trace S m n known seed path → a ≡ mth (take m ys)
+recover S apart zero m n ys a b seed known path v pos le wide ok seen = absurd (omega v.1)
+recover S apart (suc g) m n ys a b seed known [] v pos le wide ok seen =
+    boundary-root S (suc g) m n ys a b seed known [] v (grind_qf ok) ok
+recover S apart (suc g) m n ys a b seed known (x ∷ path) v pos le wide ok seen =
+    let k = split n in
+    let cases : (m ≡ n) ⊎ (m < n) = omega le in
+    elim cases [
+      inl eq ↦ boundary-root S (suc g) m n ys a b seed known (x ∷ path) v eq ok
+    | inr lt ↦
+      let neq : eqb m n ≡ false = grind_qf lt in
+      let sides : (m ≤ k) ⊎ (k < m) = omega in
+      elim sides [
+        inl left ↦
+          let dir : leb m k ≡ true = grind_qf left in
+          let on = rw (neq, dir) at seen in
+          let step = left-step S x (sub m k known seed path) a b (grind_qf (ok, neq, dir)) on.0 in
+          let child = only-left S apart g n ys b step.0 x v (omega (pos, lt)) wide.0 step.2 step.3 in
+          let ih = recover S apart g m k (take k ys) a step.0 seed known path child pos left wide.1 step.1 on.1 in
+          grind (ih, take-take m k ys, left)
+      | inr right ↦
+          let dir : leb m k ≡ false = grind_qf right in
+          let on = rw (neq, dir) at seen in
+          let step = right-step S x (sub (m - k) (n - k) false seed path) a b (grind_qf (ok, neq, dir)) on.0 in
+          let pair = fork S g n k ys b v (omega (pos, lt)) refl in
+          let parts = cut pair.0 x pair.1 step.1 (pair.6 ∙ sym wide.0)
+                        (tails (apart _ _ pair.5 step.6 (sym pair.4 ∙ step.4))) in
+          let child = subst (Log S g (n - k) (drop k ys)) parts.1 pair.3 in
+          let ih = recover S apart g (m - k) (n - k) (drop k ys) step.0 step.1 seed false path child
+                     (omega right) (omega lt) wide.1 step.2 on.1 in
+          let old : length (take m ys) ≡ m = grind (lengths, le, v.0) in
+          let big : 1 < m = omega (right, (bounds n (omega (pos, lt))).0) in
+          let first : mth (take m ys) ≡ node rfc (mth (take k ys)) (mth (take (m - k) (drop k ys))) =
+             grind (expand (take m ys) (omega (old, big)), old, shared m n right le,
+                    right, take-take k m ys, drop-take k m ys) in
+          cc (step.3, parts.0, actual S g k (take k ys) pair.0 pair.2, ih, first)
+      ]
+    ]
+
+pub old-root : (S : Bytes → Type 0) → Apart rfc S → (g m n : ℕ) (ys : Path) (a b : Bytes)
+    (path : Path) → Log S g n ys b → Wide (reverse path) →
+    Consistent m n path a b → Trace S m n true a (reverse path) → a ≡ mth (take m ys)
+old-root S apart g zero n [] a b path v wide ok seen = (ok.1 refl).1
+old-root S apart g zero n (y ∷ ys) a b path v wide ok seen = (ok.1 refl).1
+old-root S apart g (suc m) n ys a b path v wide ok seen =
+    recover S apart g (suc m) n ys a b a true (reverse path) v omega ok.0 wide (ok.2 omega) seen

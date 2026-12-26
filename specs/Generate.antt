@@ -9,34 +9,7 @@ from std.List use [], reverse, reverse-append, ◌∷◌, ◌++◌
 from std.Logic use inl, inr, ◌⊎◌
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev pub mth : Path → Bytes
-mth xs = root_of rfc (suc (length xs)) xs
-
-stable : (f g : ℕ) (xs : Path) → length xs < f → length xs < g → root_of rfc f xs ≡ root_of rfc g xs
-stable zero g xs fit enough = absurd (omega fit)
-stable (suc f) zero xs fit enough = absurd (omega enough)
-stable (suc f) (suc g) [] fit enough = refl
-stable (suc f) (suc g) (x ∷ []) fit enough = refl
-stable (suc f) (suc g) (x ∷ y ∷ ys) fit enough =
-    let xs = x ∷ y ∷ ys in
-    let k = split (length xs) in
-    let b = bounds (length xs) omega in
-    let l = stable f g (take k xs) (grind (lengths, fit, b.1)) (grind (lengths, enough, b.1)) in
-    let r = stable f g (drop k xs) (grind (lengths, fit, b.0)) (grind (lengths, enough, b.0)) in
-    cc (l, r)
-
-pub expand : (xs : Path) → 1 < length xs →
-    mth xs ≡ node rfc (mth (take (split (length xs)) xs)) (mth (drop (split (length xs)) xs))
-expand [] big = absurd (omega big)
-expand (x ∷ []) big = absurd (omega big)
-expand (x ∷ y ∷ ys) big =
-    let xs = x ∷ y ∷ ys in
-    let n = length xs in
-    let k = split n in
-    let b = bounds n big in
-    let l = stable n (suc (length (take k xs))) (take k xs) (grind (lengths, b.1)) omega in
-    let r = stable n (suc (length (drop k xs))) (drop k xs) (grind (lengths, b.0)) omega in
-    cc (l, r)
+pub from Rattle.treelog.specs.Root use mth, expand
 
 abbrev pub route : ℕ → Bool → Bool → ℕ → Path → Path
 route zero prefix known m xs = []
