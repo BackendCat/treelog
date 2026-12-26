@@ -30,8 +30,8 @@ to the printer could still give a misleading success.
 | If `verify_inclusion` says yes, and the root is the one of a list of that size, the list has this entry at this index. Unless [SHA-256 fails](#what-we-rely-on) | proof | `Inclusion.included` |
 | A path that `inclusion_path` makes is accepted, for each entry | proof | `Generate.check-path` |
 | `verify_inclusion` says yes exactly if the steps of RFC 6962 lead from the entry to the root | proof | `Inclusion.sound`, `complete` |
-| An index outside the tree, a path too short or too long, and a changed entry are refused | proof; tests | `specs.inclusion`; `inclusion_1` to `inclusion_4`, `boundaries`, `full_width` |
-| An inner hash can't pass for an entry | proof, since entries are hashed behind a 0 and inner nodes behind a 1 | `leaf`, `node`, `Tree.pinned` |
+| Invalid indexes and path lengths fail. Rejecting a different entry needs the stated tree size, root and hash assumption below | proof and tests | `specs.inclusion`, `inclusion_1` to `inclusion_4`, `boundaries`, `full_width` |
+| Leaf and node inputs start with 0 and 1 respectively | proof | `leaf`, `node`, `Tree.pinned` |
 
 **Know that the log only grew**
 
