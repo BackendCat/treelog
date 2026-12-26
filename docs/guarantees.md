@@ -103,3 +103,10 @@ Only treelog takes sizes from 2^63 to 2^64 - 1.
 - **That every note that the standard allows is taken.** Known: not with more than 100 signatures, and not if a second good signature repeats name and id in a checkpoint, which the standard forbids.
 - **What a `Verifier` of your own means.** The proofs then speak of the check that you wrote down. `Key` is the only one here.
 - **A bound on memory.** Notes, paths and entries are copied. Limit them before you call.
+
+## Using another release
+
+The [caller](first-use.md) pins v0.1.2. Within 0.x, public types, error cases
+and proof imports may change between minor releases. Rebuild the caller
+and its proofs before upgrading. Check any file compatibility promises
+separately.
