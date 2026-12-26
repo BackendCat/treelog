@@ -1,0 +1,84 @@
+//! Checks what Go's checksum database says about a module, with files that fetch.py saved: go_sum MODULE@VERSION FOLDER
+
+#![targets("x86_64-linux")]
+
+use std::fs;
+use treelog::{consistent, verify_inclusion};
+use treelog_note::{Checkpoint, Key, hashes};
+
+/// From Go's source, src/cmd/go/internal/modfetch/key.go.
+const KEY: &[u8] = b"sum.golang.org+033de0ae+Ac4zctda0e5eza+HJyk9SxEdh+s3Ux18htTTAD8OuAn8";
+const HEADER: &[u8] = b"go.sum database tree";
+
+#[derive(Drop)]
+struct Answer<'a> {
+    index: usize,
+    /// The lines for go.sum.
+    record: &'a [u8],
+    /// The log as it was when the server made this answer.
+    then: Checkpoint<'a>,
+}
+
+/// `now` is a newer head of the log. The two proofs belong to its tree.
+fn checked<'a>(
+    lookup: &'a [u8],
+    now: &Checkpoint<'_>,
+    inclusion: &[[u8; 32]],
+    consistency: &[[u8; 32]],
+    module: &str,
+) -> Result<Answer<'a>, &'static str> {
+    let key = Key::read(KEY).ok_or("the key is damaged")?;
+    let (index, record, head) = parts(lookup).ok_or("the answer has another form")?;
+    let then = key.tree_head(head, HEADER).ok_or("the answer isn't signed by the log")?;
+    if !consistent(then.size, now.size, consistency, &then.root, &now.root) {
+        return Err("the log changed or lost older entries");
+    }
+    if !verify_inclusion(index, now.size, inclusion, record, &now.root) {
+        return Err("the record isn't in the log");
+    }
+    // The server chose the index, so the record can be a true one about something else.
+    if !record.starts_with(format!("{} ", module.replace("@", " ")).as_bytes()) {
+        return Err("the record is about another module");
+    }
+    Ok(Answer { index, record, then })
+}
+
+/// The index, the record and the signed head: a line, lines, an empty line and the rest.
+fn parts(lookup: &[u8]) -> Option<(usize, &[u8], &[u8])> {
+    let text = std::str::from_utf8(lookup).ok()?;
+    let (index, rest) = text.split_once("\n")?;
+    let (record, head) = rest.split_once("\n\n")?;
+    let record = rest.as_bytes().get(..=record.len())?;
+    Some((index.parse().ok()?, record, head.as_bytes()))
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let mut arguments = std::env::args().skip(1);
+    let (Some(module), Some(folder)) = (arguments.next(), arguments.next()) else {
+        eprintln!("usage: go_sum MODULE@VERSION FOLDER");
+        return 2;
+    };
+    let file = |name: &str| fs::read(format!("{folder}/{name}")).unwrap_or_default();
+    let (lookup, latest) = (file("lookup"), file("latest"));
+    let (Some(inclusion), Some(consistency)) = (hashes(&file("inclusion")), hashes(&file("consistency"))) else {
+        eprintln!("a proof is damaged");
+        return 1;
+    };
+    let Some(now) = Key::read(KEY).and_then(|key| key.tree_head(&latest, HEADER)) else {
+        eprintln!("the newer head isn't signed by the log");
+        return 1;
+    };
+    match checked(&lookup, &now, &inclusion, &consistency, &module) {
+        Ok(answer) => {
+            print!("{}", String::from_utf8_lossy(answer.record));
+            println!("is entry {} of the {} that sum.golang.org signed.", answer.index, now.size);
+            println!("Its first {} are as they were in an older head.", answer.then.size);
+            0
+        }
+        Err(reason) => {
+            eprintln!("{reason}");
+            1
+        }
+    }
+}
