@@ -1,3 +1,4 @@
+from std.Path use refl
 pub mod Ed25519
 pub mod Signers
 from Rattle.sha256.specs use sha256
@@ -168,3 +169,19 @@ Has s (x ∷ xs) = (s ≡ x) ⊎ Has s xs
 abbrev pub SignedWith : (name id public raw body : Bytes) → Type 0
 SignedWith name id public raw body = (ss : List Sig) × Signed raw body ss
     × (sig : Bytes) × Has (name, id ++ sig) ss × (length sig ≡ 64) × Accepts public body sig
+
+-- One less than the unsigned 64-bit limit, and the limit itself. Digits uses natural numbers.
+last-size : Digits 0 [ 49, 56, 52, 52, 54, 55, 52, 52, 48, 55, 51, 55, 48, 57, 53, 53, 49, 54, 49, 53 ] ≡ Some 18446744073709551615
+last-size = refl
+
+past-size : Digits 0 [ 49, 56, 52, 52, 54, 55, 52, 52, 48, 55, 51, 55, 48, 57, 53, 53, 49, 54, 49, 54 ] ≡ Some 18446744073709551616
+past-size = refl
+
+-- Even an unknown signer cannot supply the same name and id twice in strict mode.
+unknown-once : tally (λ name id. None) (λ key bytes sig. true) true []
+    [ ([ 120 ], [ 1, 2, 3, 4, 5 ]) ] [] [ [ 9 ] ] ≡ Some [ [ 9 ] ]
+unknown-once = refl
+
+unknown-twice : tally (λ name id. None) (λ key bytes sig. true) true []
+    [ ([ 120 ], [ 1, 2, 3, 4, 5 ]), ([ 120 ], [ 1, 2, 3, 4, 5 ]) ] [] [ [ 9 ] ] ≡ None
+unknown-twice = refl

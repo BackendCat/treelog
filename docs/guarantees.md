@@ -23,7 +23,7 @@ About version 0.1.0. *Proof*: AnTT checked the contract or theorem that is named
 | If `consistent` says yes, and the newer root is the one of a list of that size, the older root is the one of the beginning of this list. Unless SHA-256 fails | proof | `Prefix.old-root` |
 | If both roots are of lists, the older list is the beginning of the newer | proof | `Prefix.append-only` |
 | A path that `consistency_path` makes is accepted, for each beginning, also the empty one and the whole | proof | `Generate.check-prefix` |
-| `follow` says `Older` for a smaller log, so that a program doesn't save it | proof | `follow` |
+| `follow` says `Older` for a smaller log with a consistent path, so that a program doesn't save it | proof | `follow` |
 | `follow` says `None` only if `consistent` refuses, from the smaller to the larger | proof | `follow` |
 
 **Know who signed a head**
@@ -34,7 +34,7 @@ About version 0.1.0. *Proof*: AnTT checked the contract or theorem that is named
 | `size`, `root` and `extensions` are what the signed text says, and nothing of the text is left over | proof | `Head` |
 | The first line is the one that was asked for | proof | the same |
 | A key is only read if it is of Ed25519 and its id belongs to its name and bytes | proof | `Key::read` (`KeyText`) |
-| Good signatures of others change nothing. Two known names for one key count once | proof | `Signers.signers` |
+| On success the list gives each known signing key once, even under two names. In strict mode a repeated name and id refuses the note | proof | `Signers.signers` |
 | One bad signature with the name and id of a known key refuses the note | proof | `tally` |
 | A size has one spelling, and one from 2^64 on is refused | proof | `Decimal` |
 | What logs publish is read: the example of the standard, heads of sum.golang.org with two signatures, of Rekor v2 with a witness | tests | `published_key`, `rekor`, `tests/example.py` |
