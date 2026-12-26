@@ -81,6 +81,8 @@ fn read(raw: &[u8]) -> Option<(&[u8], Vec<Signature>)>
     Some((body, sigs))
 }
 
+/// Resolve the (name, id) pair to a canonical full key from trusted configuration.
+/// Verify the exact signed bytes, including the last LF, with that key.
 pub trait Verifier {
     ghost lookup: { Self → specs.Lookup };
     ghost check: { Self → specs.Check };
@@ -132,6 +134,7 @@ fn open<'a, V: Verifier>(v: &V, raw: &'a [u8], strict: bool) -> Option<(&'a [u8]
     Some((body, keys))
 }
 
+/// Return the signed body and each verified key once, in order of first appearance.
 pub fn note<'a, V: Verifier>(v: &V, raw: &'a [u8]) -> Option<(&'a [u8], Keys)>
     ensures { (p : _) → result ≡ Some p → specs.Verified (V-Verifier.lookup v.now) (V-Verifier.check v.now) false raw.now p.0.now p.1 }
 {
@@ -165,6 +168,7 @@ fn extensions(xs: &[u8]) -> bool
     true
 }
 
+/// Origin or header, size, SHA-256 root, and opaque extension lines including LFs.
 pub type Head<'a> = (&'a [u8], usize, [u8; 32], &'a [u8]);
 
 fn head(body: &[u8]) -> Option<Head<'_>>
@@ -182,6 +186,7 @@ fn head(body: &[u8]) -> Option<Head<'_>>
     Some((origin, n, *root, extra))
 }
 
+/// Exact signed body, parsed head and verified keys.
 pub type Checkpoint<'a> = (&'a [u8], Head<'a>, Keys);
 
 /// The caller pins a log by both origin and signing key.

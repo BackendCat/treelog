@@ -34,6 +34,7 @@ fn split(n: usize) -> usize
     1usize << bits
 }
 
+/// RFC 6962 MTH. Each vector is one whole leaf input, without the leaf tag.
 pub fn root(entries: &[Vec<u8>]) -> [u8; 32]
     ensures value { result ≡ mth entries.now }
     ensures all { (fuel : ℕ) → length entries.now < fuel → result ≡ specs.root_of specs.rfc fuel entries.now }
@@ -65,6 +66,7 @@ fn ascend(i: usize, n: usize, path: &[[u8; 32]], start: &[u8; 32]) -> Option<[u8
     Some(node(top, &below))
 }
 
+/// Reconstruct a candidate root. The path starts next to the leaf. Indices start at zero.
 pub fn inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8]) -> Option<[u8; 32]>
     ensures { result ≡ specs.inclusion i n path.now entry.now }
 {
@@ -94,6 +96,7 @@ fn sub(m: usize, n: usize, known: bool, old: &[u8; 32], path: &[[u8; 32]])
     Some((node(x, &a), node(x, &b)))
 }
 
+/// Check both roots for sizes m and n. For m == 0 require the empty hash and empty path.
 pub fn consistent(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[u8; 32]) -> bool
     ensures { (result ≡ true) ↔ specs.Consistent m n path.now old.now new.now }
 {
@@ -137,6 +140,7 @@ fn generate(prefix: bool, known: bool, m: usize, entries: &[Vec<u8>]) -> Vec<[u8
     path
 }
 
+/// Build the bottom-up path. None means i is outside the tree.
 pub fn inclusion_path(i: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
     ensures { (f : ℕ) → length entries.now < f → result ≡ cond (ltb i (length entries.now)) (Some (route f false true (i + 1) entries.now)) None }
 {
@@ -144,6 +148,7 @@ pub fn inclusion_path(i: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
     Some(generate(false, true, i + 1, entries))
 }
 
+/// Prove the first m entries are a prefix. None means m exceeds the tree size.
 pub fn consistency_path(m: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
     ensures {
         (f : ℕ) → length entries.now < f → result ≡ cond (leb m (length entries.now))

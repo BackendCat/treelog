@@ -230,3 +230,15 @@ fn generated() -> u8 {
     }
     0
 }
+
+#[test]
+fn full_width() -> u8 {
+    // Size 2^64 - 1 has depth 64 on the left and 63 at the last leaf.
+    let hashes = [R1; 64];
+    if inclusion(0, usize::MAX, &hashes, b"").is_none() { return 1; }
+    if inclusion(0, usize::MAX, &hashes[..63], b"").is_some() { return 2; }
+    if inclusion(usize::MAX - 1, usize::MAX, &hashes[..63], b"").is_none() { return 3; }
+    if inclusion(usize::MAX - 1, usize::MAX, &hashes, b"").is_some() { return 4; }
+    if inclusion(usize::MAX, usize::MAX, &hashes, b"").is_some() { return 5; }
+    0
+}
