@@ -80,7 +80,8 @@ A tile alone says nothing about the entry. If you require witness signatures, ch
 You need x86-64-v3 Linux, a C compiler, Git, curl, tar, zstd, [Bazelisk](https://bazel.build/install/bazelisk) as `bazel`, and Rattle at commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`. [rattle-prebuilt](https://github.com/BackendCat/rattle-prebuilt) has it built, unofficially. These lines fetch it and the example, and check the answer from above:
 
 ```sh
-curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v1.0.0.tar.gz | tar -xz &&
+command -v bazel >/dev/null &&
+  curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v1.0.0.tar.gz | tar -xz &&
   unset CDPATH && cd treelog-1.0.0 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
   tar --zstd -xC .cache/upstream &&
