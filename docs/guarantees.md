@@ -63,7 +63,7 @@ to the printer could still give a misleading success.
 |---|---|---|
 | No input makes it panic or run for ever. Not if memory runs out | proof | `#![total]` |
 | It opens, prints and sends nothing | proof | `#![total]`, and nothing is `#[unconfined]` |
-| A note with many signatures costs little: more than 100 are refused | tests | `too_many_signatures` |
+| A note can have at most 100 signature lines | tests | `too_many_signatures` |
 
 ## Together
 
