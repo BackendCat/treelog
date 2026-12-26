@@ -69,3 +69,36 @@ pub fn inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8]) -> Option<
     if i >= n { return None; }
     ascend(i, n, path, &leaf(entry))
 }
+
+fn sub(m: usize, n: usize, known: bool, old: &[u8; 32], path: &[[u8; 32]])
+    -> Option<([u8; 32], [u8; 32])>
+    requires { (0 < m) × (m ≤ n) }
+    ensures { result ≡ specs.sub m n known old.now (reverse path.now) }
+{
+    let Some((x, rest)) = path.split_last() else {
+        if m == n && known { return Some((*old, *old)); }
+        return None;
+    };
+    if m == n {
+        if known || rest.len() != 0 { return None; }
+        return Some((*x, *x));
+    }
+    let k = split(n);
+    if m <= k {
+        let Some((a, b)) = sub(m, k, known, old, rest) else { return None; };
+        return Some((a, node(&b, x)));
+    }
+    let Some((a, b)) = sub(m - k, n - k, false, old, rest) else { return None; };
+    Some((node(x, &a), node(x, &b)))
+}
+
+pub fn consistent(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[u8; 32]) -> bool
+    ensures { (result ≡ true) ↔ specs.Consistent m n path.now old.now new.now }
+{
+    if m > n { return false; }
+    if m == 0 {
+        return path.len() == 0 && *old == sha256(&[]) && (n != 0 || *old == *new);
+    }
+    let Some((a, b)) = sub(m, n, true, old, path) else { return false; };
+    a == *old && b == *new
+}

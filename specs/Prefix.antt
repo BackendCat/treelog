@@ -1,0 +1,199 @@
+from Prim.Native.Nat use log2, suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, true, false, Some, None, cond, eqb, leb
+from Rattle.treelog.specs use rfc, split, bounds, Bytes, Path, Roots, sub, extend, Consistent
+from Rattle.treelog.specs.Tree use root_of, TreeSeen, Apart, node, cut, tails, root-length
+from Rattle.treelog.specs.Inclusion use Wide
+from native.List use length-append, length, take, drop, take-length, take-take, take-add, take-append-drop, lengths
+from native.Nat use one-le-pow, pow-le-pow_right, two-pow-succ
+from std.List use [], reverse, ◌∷◌, ◌++◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, subst, refl, sym, ◌∙◌, ◌≡◌
+
+-- The same split applies to every prefix strictly longer than the left subtree.
+gap : (i j : ℕ) → 2 ^ i < 2 ^ j → 2 ^ i + 2 ^ i ≤ 2 ^ j
+gap i j lt =
+    let cases : (suc i ≤ j) ⊎ (j ≤ i) = omega in
+    elim cases [
+      inl le ↦ omega (two-pow-succ i, pow-le-pow_right {n = 2} omega le)
+    | inr ge ↦ absurd (omega (lt, pow-le-pow_right {n = 2} omega ge))
+    ]
+
+pub shared : (m n : ℕ) → split n < m → m ≤ n → split m ≡ split n
+shared m n gt le =
+    let bm = bounds m (omega (gt, le, bounds n (omega (gt, le, one)))) in
+    let bn = bounds n (omega (gt, le, one)) in
+    let i = log2 (m - 1) in
+    let j = log2 (n - 1) in
+    let cases : (split m < split n) ⊎ (split n < split m) ⊎ (split m ≡ split n) = omega in
+    elim cases [
+      inl lt ↦ absurd (omega (gap i j lt, gt, bm.2))
+    | inr other ↦ elim other [
+        inl lt ↦ absurd (omega (gap j i lt, le, bm.1, bn.2))
+      | inr same ↦ same
+      ]
+    ]
+  where
+    one : 0 < split n
+    one = one-le-pow (log2 (n - 1)) 2 omega
+
+abbrev pub Log : (Bytes → Type 0) → ℕ → ℕ → Path → Bytes → Type 0
+Log Seen f n xs a = (length xs ≡ n) × (n < f) × (root_of rfc f xs ≡ a) × TreeSeen Seen rfc f xs
+
+abbrev pub Join : Bytes → Bytes → Bytes
+Join a b = 1 ∷ (a ++ b)
+
+-- Expose the children of an actual tree once, for both induction proofs.
+fork : (S : Bytes → Type 0) (f n k : ℕ) (xs : Path) (a : Bytes) →
+    Log S (suc f) n xs a → 1 < n → split n ≡ k →
+    (l : Bytes) × (r : Bytes) × Log S f k (take k xs) l × Log S f (n - k) (drop k xs) r ×
+    (a ≡ node rfc l r) × S (Join l r) × (length l ≡ 32)
+fork S f n k [] a t big eq = absurd (omega (t.0, big))
+fork S f n k (x ∷ []) a t big eq = absurd (omega (t.0, big))
+fork S f n k (x ∷ y ∷ ys) a t big eq =
+    let xs = x ∷ y ∷ ys in
+    let b = bounds n big in
+    let left = root_of rfc f (take k xs) in
+    let right = root_of rfc f (drop k xs) in
+    let same : split (length xs) ≡ k = ap split t.0 ∙ eq in
+    (left, right,
+      (grind (lengths, b.1, t.0, eq), omega (b.1, eq, t.1), refl, subst (λ j. TreeSeen S rfc f (take j xs)) same t.3.1),
+      (grind (lengths, t.0), omega (b.0, eq, t.1), refl, subst (λ j. TreeSeen S rfc f (drop j xs)) same t.3.2),
+      cc (same, t.2), subst (λ j. S (Join (root_of rfc f (take j xs)) (root_of rfc f (drop j xs)))) same t.3.0, root-length rfc f (take k xs) (omega (big, t.1)))
+
+single : (S : Bytes → Type 0) (f : ℕ) (xs : Path) (a : Bytes) → Log S (suc f) 1 xs a →
+    (x : Bytes) × (xs ≡ [ x ]) × S (0 ∷ x) × (rfc.hash (0 ∷ x) ≡ a)
+single S f [] a t = absurd (omega t.0)
+single S f (x ∷ []) a t = (x, refl, t.3, t.2)
+single S f (x ∷ y ∷ ys) a t = absurd (omega t.0)
+
+pub unique : (S : Bytes → Type 0) → Apart rfc S → (f g n : ℕ) (xs ys : Path) (a b : Bytes) →
+    Log S f n xs a → Log S g n ys b → a ≡ b → xs ≡ ys
+unique S apart zero g n xs ys a b u v eq = absurd (omega u.1)
+unique S apart (suc f) zero n xs ys a b u v eq = absurd (omega v.1)
+unique S apart (suc f) (suc g) zero xs ys a b u v eq = grind (u.0, v.0)
+unique S apart (suc f) (suc g) (suc zero) xs ys a b u v eq =
+    let l = single S f xs a u in
+    let r = single S g ys b v in
+    let same = tails (apart _ _ l.2 r.2 (l.3 ∙ eq ∙ sym r.3)) in
+    cc (same, l.1, r.1)
+unique S apart (suc f) (suc g) (suc (suc m)) xs ys a b u v eq =
+    let n = suc (suc m) in
+    let k = split n in
+    let l = fork S f n k xs a u omega refl in
+    let r = fork S g n k ys b v omega refl in
+    let same = cut l.0 r.0 l.1 r.1 (l.6 ∙ sym r.6)
+          (tails (apart _ _ l.5 r.5 (sym l.4 ∙ eq ∙ r.4))) in
+    let left = unique S apart f g k (take k xs) (take k ys) l.0 r.0 l.2 r.2 same.0 in
+    let right = unique S apart f g (n - k) (drop k xs) (drop k ys) l.1 r.1 l.3 r.3 same.1 in
+    cc (take-append-drop k xs, take-append-drop k ys, left, right)
+
+-- Exactly the new node texts hashed by extend. A supplied seed is already a hash.
+abbrev pub Inputs : (Bytes → Type 0) → Bool → Bytes → Roots → Type 0
+Inputs S side x None = Unit {0}
+Inputs S true x (Some p) = S (Join p.1 x)
+Inputs S false x (Some p) = S (Join x p.0) × S (Join x p.1)
+
+abbrev pub Trace : (Bytes → Type 0) → ℕ → ℕ → Bool → Bytes → Path → Type 0
+Trace S m n known seed [] = Unit {0}
+Trace S m n known seed (x ∷ xs) =
+    let k = split n in
+    cond (eqb m n) (Unit {0})
+      (cond (leb m k)
+        (Inputs S true x (sub m k known seed xs) × Trace S m k known seed xs)
+        (Inputs S false x (sub (m - k) (n - k) false seed xs) × Trace S (m - k) (n - k) false seed xs))
+
+equal-size : (m : ℕ) (known : Bool) (seed : Bytes) (xs : Path) (a b : Bytes) →
+    sub m m known seed xs ≡ Some (a, b) → a ≡ b
+equal-size m known seed [] a b ok = grind_qf ok
+equal-size m known seed (x ∷ xs) a b ok = grind_qf ok
+
+left-step : (S : Bytes → Type 0) (x : Bytes) (z : Roots) (a b : Bytes) →
+    extend true x z ≡ Some (a, b) → Inputs S true x z →
+    (d : Bytes) × (z ≡ Some (a, d)) × (b ≡ node rfc d x) × S (Join d x)
+left-step S x None a b ok seen = absurd (cc ok)
+left-step S x (Some p) a b ok seen = (p.1, cc ok, cc ok, seen)
+
+right-step : (S : Bytes → Type 0) (x : Bytes) (z : Roots) (a b : Bytes) →
+    extend false x z ≡ Some (a, b) → Inputs S false x z →
+    (c : Bytes) × (d : Bytes) × (z ≡ Some (c, d)) × (a ≡ node rfc x c) × (b ≡ node rfc x d)
+    × S (Join x c) × S (Join x d)
+right-step S x None a b ok seen = absurd (cc ok)
+right-step S x (Some p) a b ok seen = (p.0, p.1, refl, cc ok, cc ok, seen.0, seen.1)
+
+-- When m > k, the old and new trees both split at k.
+both : (S : Bytes → Type 0) → Apart rfc S → (f g m n : ℕ) (xs ys : Path) (a b x c d : Bytes) →
+    Log S f m xs a → Log S (suc g) n ys b →
+    split n < m → m < n → length x ≡ 32 →
+    a ≡ node rfc x c → b ≡ node rfc x d → S (Join x c) → S (Join x d) →
+    let k = split n in
+    (h : ℕ) × (take k xs ≡ take k ys) × Log S h (m - k) (drop k xs) c × Log S g (n - k) (drop k ys) d
+both S apart zero g m n xs ys a b x c d u v gt lt len p q sc sd = absurd (omega u.1)
+both S apart (suc f) g m n xs ys a b x c d u v gt lt len p q sc sd =
+    let k = split n in
+    let l = fork S f m k xs a u (omega (gt, one-le-pow (log2 (n - 1)) 2 omega)) (shared m n gt (omega lt)) in
+    let r = fork S g n k ys b v (omega (gt, lt)) refl in
+    let old = cut l.0 x l.1 c (l.6 ∙ sym len) (tails (apart _ _ l.5 sc (sym l.4 ∙ p))) in
+    let new = cut r.0 x r.1 d (r.6 ∙ sym len) (tails (apart _ _ r.5 sd (sym r.4 ∙ q))) in
+    let eq = unique S apart f g k (take k xs) (take k ys) l.0 r.0 l.2 r.2 (old.0 ∙ sym new.0) in
+    (f, eq, subst (Log S f (m - k) (drop k xs)) old.1 l.3, subst (Log S g (n - k) (drop k ys)) new.1 r.3)
+
+only-left : (S : Bytes → Type 0) → Apart rfc S → (g n : ℕ) (ys : Path) (b d x : Bytes) →
+    Log S (suc g) n ys b → 1 < n → length x ≡ 32 →
+    b ≡ node rfc d x → S (Join d x) → Log S g (split n) (take (split n) ys) d
+only-left S apart g n ys b d x v big len p seen =
+    let k = split n in
+    let r = fork S g n k ys b v big refl in
+    let joined = tails (apart _ _ r.5 seen (sym r.4 ∙ p)) in
+    let width = ap length (sym r.3.2) ∙ root-length rfc g (drop k ys) (omega r.3.1) in
+    let same : length r.0 ≡ length d = omega (ap length joined, length-append r.0 r.1, length-append d x, width, len) in
+    subst (Log S g k (take k ys)) (cut r.0 d r.1 x same joined).0 r.2
+
+at-boundary : (S : Bytes → Type 0) → Apart rfc S → (f g m n : ℕ) (xs ys : Path) (a b seed : Bytes)
+    (known : Bool) (path : Path) → Log S f m xs a → Log S g n ys b → m ≡ n →
+    sub m n known seed path ≡ Some (a, b) → xs ≡ take m ys
+at-boundary S apart f g m n xs ys a b seed known path u v eq ok =
+    let v' = subst (λ j. Log S g j ys b) (sym eq) v in
+    let same = equal-size m known seed path a b (cc (eq, ok)) in
+    unique S apart f g m xs ys a b u v' same ∙ sym (take-length ys) ∙ ap (λ j. take j ys) v'.0
+
+pub prefix : (S : Bytes → Type 0) → Apart rfc S → (f g m n : ℕ) (xs ys : Path) (a b seed : Bytes)
+    (known : Bool) (path : Path) → Log S f m xs a → Log S g n ys b → 0 < m → m ≤ n →
+    Wide path → sub m n known seed path ≡ Some (a, b) → Trace S m n known seed path → xs ≡ take m ys
+prefix S apart f zero m n xs ys a b seed known path u v pos le wide ok seen = absurd (omega v.1)
+prefix S apart f (suc g) m n xs ys a b seed known [] u v pos le wide ok seen =
+    at-boundary S apart f (suc g) m n xs ys a b seed known [] u v (grind_qf ok) ok
+prefix S apart f (suc g) m n xs ys a b seed known (x ∷ path) u v pos le wide ok seen =
+    let k = split n in
+    let cases : (m ≡ n) ⊎ (m < n) = omega le in
+    elim cases [
+      inl eq ↦ at-boundary S apart f (suc g) m n xs ys a b seed known (x ∷ path) u v eq ok
+    | inr lt ↦
+      let neq : eqb m n ≡ false = grind_qf lt in
+      let sides : (m ≤ k) ⊎ (k < m) = omega in
+      elim sides [
+        inl left ↦
+          let dir : leb m k ≡ true = grind_qf left in
+          let on = rw (neq, dir) at seen in
+          let step = left-step S x (sub m k known seed path) a b (grind_qf (ok, neq, dir)) on.0 in
+          let child = only-left S apart g n ys b step.0 x v (omega (pos, lt)) wide.0 step.2 step.3 in
+          let ih = prefix S apart f g m k xs (take k ys) a step.0 seed known path u child pos left wide.1 step.1 on.1 in
+          grind (ih, take-take m k ys, left)
+      | inr right ↦
+          let dir : leb m k ≡ false = grind_qf right in
+          let on = rw (neq, dir) at seen in
+          let step = right-step S x (sub (m - k) (n - k) false seed path) a b (grind_qf (ok, neq, dir)) on.0 in
+          let children = both S apart f g m n xs ys a b x step.0 step.1 u v right lt wide.0 step.3 step.4 step.5 step.6 in
+          let ih = prefix S apart children.0 g (m - k) (n - k) (drop k xs) (drop k ys) step.0 step.1 seed false path
+                     children.2 children.3 (omega right) (omega lt) wide.1 step.2 on.1 in
+          let total : k + (m - k) ≡ m = omega right in
+          cc (children.1, ih, take-append-drop k xs, take-add k (m - k) ys, total)
+      ]
+    ]
+
+-- Applies directly to consistent's true result, including the empty prefix.
+pub append-only : (S : Bytes → Type 0) → Apart rfc S → (f g m n : ℕ) (xs ys : Path) (a b : Bytes)
+    (path : Path) → Log S f m xs a → Log S g n ys b → Wide (reverse path) →
+    Consistent m n path a b → Trace S m n true a (reverse path) → xs ≡ take m ys
+append-only S apart f g zero n xs ys a b path u v wide ok seen = grind (u.0)
+append-only S apart f g (suc m) n xs ys a b path u v wide ok seen =
+    prefix S apart f g (suc m) n xs ys a b a true (reverse path) u v omega ok.0 wide (ok.2 omega) seen

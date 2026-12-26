@@ -1,5 +1,6 @@
 pub mod Tree
 pub mod Inclusion
+pub mod Prefix
 from Prim.Native.Nat use log2, suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
 from Rattle.sha256.specs use sha256, hash_blocks, compress, initial, bytes_of_words
 pub from Rattle.treelog.specs.Tree use Hashing, root_of
@@ -8,7 +9,7 @@ from native.Nat use one-le-pow, two-pow-succ, pow-le-pow_right
 from native.List use length, take, drop
 from std.List use List, [], ◌∷◌
 from std.Path use refl, ◌≡◌
-from RattleGenerated.Prelude use cond, ltb, eqb, Option, Some, None, Bool, true, false
+from RattleGenerated.Prelude use cond, leb, ltb, eqb, Option, Some, None, Bool, true, false
 from Rattle.treelog.specs.Tree use node, leaf
 from std.List use reverse, ◌++◌
 
@@ -76,3 +77,27 @@ ascend i n (top ∷ rest) start =
 
 abbrev pub inclusion : ℕ → ℕ → Path → Bytes → Option Bytes
 inclusion i n path entry = cond (ltb i n) (ascend i n (reverse path) (leaf rfc entry)) None
+
+-- RFC 9162 2.1.4.1. Reconstruct both roots of SUBPROOF.
+abbrev pub Roots : Type 0
+Roots = Option (Bytes × Bytes)
+
+abbrev pub extend : Bool → Bytes → Roots → Roots
+extend side x None = None
+extend true x (Some p) = Some (p.0, node rfc p.1 x)
+extend false x (Some p) = Some (node rfc x p.0, node rfc x p.1)
+
+abbrev pub sub : ℕ → ℕ → Bool → Bytes → Path → Roots
+sub m n known old [] = cond (eqb m n) (cond known (Some (old, old)) None) None
+sub m n known old (x ∷ xs) =
+    let k = split n in
+    cond (eqb m n)
+      (cond known None (cond (eqb (length xs) 0) (Some (x, x)) None))
+      (cond (leb m k)
+        (extend true x (sub m k known old xs))
+        (extend false x (sub (m - k) (n - k) false old xs)))
+
+abbrev pub Consistent : ℕ → ℕ → Path → Bytes → Bytes → Type 0
+Consistent m n path old new = (m ≤ n) ×
+    ((m ≡ 0) → (path ≡ []) × (old ≡ sha256 []) × ((n ≡ 0) → old ≡ new)) ×
+    ((0 < m) → sub m n true old (reverse path) ≡ Some (old, new))
