@@ -8,8 +8,8 @@ use Rattle.treelog_note.crate.needs as needs
 from RattleGenerated.Prelude use ◌∷◌, ◌+◌
 from Rattle.treelog_note.specs.Ed25519 use signed
 from std.Path use ◌∙◌
-from Rattle.treelog_note.specs use lines, line, ValidList, Valid, Sig
-from RattleGenerated.Prelude use [], List, true, false, ◌++◌, ◌≡◌, refl
+from Rattle.treelog_note.specs use b64, hash_lines, lines, line, ValidList, Valid, Sig
+from RattleGenerated.Prelude use [], ℕ, List, true, false, ◌++◌, ◌≡◌, refl
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_take
 
 pub clean-loop-c-preserved {𝓁} : needs.clean-loop-c-preserved-goal {𝓁}
@@ -27,7 +27,12 @@ push-line (y ∷ ys) x = grind (append_assoc, push-line ys x)
 pub push-valid : (xs : List Sig) (x : Sig) → ValidList xs → Valid x → ValidList (xs ++ [ x ])
 push-valid [] x ok v = (v, tt)
 push-valid (y ∷ ys) x ok v = (ok.0, push-valid ys x ok.1 v)
-pub ruleset default_tactic = (with_elements, with_lists, take_next, drop_next, at_bound, at_take, append-nil, append_assoc, push-line, push-valid)
+
+pub push-hash : (xs : List (List ℕ)) (x : List ℕ) → hash_lines (xs ++ [ x ]) ≡ hash_lines xs ++ b64 x ++ [ 10 ]
+push-hash [] x = grind append-nil
+push-hash (y ∷ ys) x = grind (append_assoc, push-hash ys x)
+
+pub ruleset default_tactic = (push-hash, with_elements, with_lists, take_next, drop_next, at_bound, at_take, append-nil, append_assoc, push-line, push-valid)
 
 pub separate-returns-then-raw-eq10 {𝓁} : needs.separate-returns-then-raw-eq10-goal {𝓁}
 separate-returns-then-raw-eq10 known p got =

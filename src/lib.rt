@@ -1,3 +1,5 @@
+//! The tree of a transparency log: RFC 6962 and RFC 9162, section 2.1, with SHA-256.
+
 #![targets("x86_64-linux")]
 #![total]
 
@@ -5,6 +7,7 @@ use sha256::sha256;
 ghost { from Rattle.treelog.specs.Generate use route, mth };
 ghost { from Rattle.sha256.specs use sha256 as digest };
 
+/// The hash of an entry in the tree.
 pub fn leaf(entry: &[u8]) -> [u8; 32]
     ensures { result ≡ digest (0 ∷ entry.now) }
 {
@@ -14,6 +17,7 @@ pub fn leaf(entry: &[u8]) -> [u8; 32]
     sha256(&input)
 }
 
+/// The hash above two others.
 pub fn node(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32]
     ensures { result ≡ digest (1 ∷ (left.now ++ right.now)) }
 {
@@ -34,7 +38,7 @@ fn split(n: usize) -> usize
     1usize << bits
 }
 
-/// RFC 6962 MTH. Each vector is one whole leaf input, without the leaf tag.
+/// The root hash of the tree of these entries, MTH in RFC 6962.
 pub fn root(entries: &[Vec<u8>]) -> [u8; 32]
     ensures value { result ≡ mth entries.now }
     ensures all { (fuel : ℕ) → length entries.now < fuel → result ≡ specs.root_of specs.rfc fuel entries.now }
@@ -66,8 +70,8 @@ fn ascend(i: usize, n: usize, path: &[[u8; 32]], start: &[u8; 32]) -> Option<[u8
     Some(node(top, &below))
 }
 
-/// Reconstruct a candidate root. The path starts next to the leaf. Indices start at zero.
-pub fn inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8]) -> Option<[u8; 32]>
+// Any path of the right length gives a root, so this alone says nothing about the entry.
+fn inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8]) -> Option<[u8; 32]>
     ensures { result ≡ specs.inclusion i n path.now entry.now }
 {
     if i >= n { return None; }
@@ -96,7 +100,8 @@ fn sub(m: usize, n: usize, known: bool, old: &[u8; 32], path: &[[u8; 32]])
     Some((node(x, &a), node(x, &b)))
 }
 
-/// Check both roots for sizes m and n. For m == 0 require the empty hash and empty path.
+/// Whether the path shows that a tree of `n` entries begins with the `m` entries of the older one. Both sizes and roots have to
+/// come from signed heads. With `m == 0` the path has to be empty, and nothing is said about `new`.
 pub fn consistent(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[u8; 32]) -> bool
     ensures { (result ≡ true) ↔ specs.Consistent m n path.now old.now new.now }
 {
@@ -108,7 +113,8 @@ pub fn consistent(m: usize, n: usize, path: &[[u8; 32]], old: &[u8; 32], new: &[
     a == *old && b == *new
 }
 
-/// Compare against a root already authenticated for this size and log.
+/// Whether the path leads from the entry, the `i`th from zero, to the root of a tree of `n` entries. The path starts at the leaf.
+/// Size and root have to come from a signed head.
 pub fn verify_inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8], expected: &[u8; 32]) -> bool
     ensures { (result ≡ true) ↔ (specs.inclusion i n path.now entry.now ≡ Some expected.now) }
 {
@@ -140,7 +146,7 @@ fn generate(prefix: bool, known: bool, m: usize, entries: &[Vec<u8>]) -> Vec<[u8
     path
 }
 
-/// Build the bottom-up path. None means i is outside the tree.
+/// The path that `verify_inclusion` takes, PATH in RFC 6962. None if there is no such entry.
 pub fn inclusion_path(i: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
     ensures { (f : ℕ) → length entries.now < f → result ≡ cond (ltb i (length entries.now)) (Some (route f false true (i + 1) entries.now)) None }
 {
@@ -148,7 +154,7 @@ pub fn inclusion_path(i: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
     Some(generate(false, true, i + 1, entries))
 }
 
-/// Prove the first m entries are a prefix. None means m exceeds the tree size.
+/// The path that `consistent` takes, PROOF in RFC 6962. None if there are fewer than `m` entries.
 pub fn consistency_path(m: usize, entries: &[Vec<u8>]) -> Option<Vec<[u8; 32]>>
     ensures {
         (f : ℕ) → length entries.now < f → result ≡ cond (leb m (length entries.now))

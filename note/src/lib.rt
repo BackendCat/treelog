@@ -1,3 +1,5 @@
+//! Signed notes and checkpoints of transparency logs: https://c2sp.org/signed-note and https://c2sp.org/tlog-checkpoint.
+
 #![targets("x86_64-linux")]
 #![total]
 
@@ -239,6 +241,22 @@ pub fn tree_head<'a, V: Verifier>(v: &V, raw: &'a [u8], header: &[u8], log_key: 
     if h.0 != header { return None; }
     if !has(&keys, log_key) { return None; }
     Some(Checkpoint { body, origin: h.0, size: h.1, root: h.2, extensions: h.3, keys })
+}
+
+/// Read hashes as proofs carry them: base64, one in a line, each line with its LF.
+pub fn hashes(text: &[u8]) -> Option<Vec<[u8; 32]>>
+    ensures { (hs : _) → result ≡ Some hs → text.now ≡ specs.hash_lines hs }
+{
+    let mut out = Vec::new();
+    let mut rest = text;
+    while rest.len() > 0 {
+        let Some((one, after)) = field(rest, 10) else { return None; };
+        let Some(raw) = decode(one) else { return None; };
+        let Some(hash) = raw.as_slice().as_array::<32>() else { return None; };
+        out.push(*hash);
+        rest = after;
+    }
+    Some(out)
 }
 
 mod key;

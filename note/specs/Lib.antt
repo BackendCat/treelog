@@ -118,6 +118,10 @@ Head body origin size root extra = OneLine origin × (length root ≡ 32) × Ext
     (digits : Bytes) × Decimal digits size ×
     (body ≡ origin ++ [ 10 ] ++ digits ++ [ 10 ] ++ b64 root ++ [ 10 ] ++ extra)
 
+abbrev pub hash_lines : List Bytes → Bytes
+hash_lines [] = []
+hash_lines (h ∷ hs) = b64 h ++ [ 10 ] ++ hash_lines hs
+
 abbrev pub Before : Bytes → ℕ → Type 0
 Before xs sep = Lacks xs sep 0 (length xs)
 

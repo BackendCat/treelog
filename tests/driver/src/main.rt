@@ -1,0 +1,91 @@
+//! Answers the cases of tests/judge, one in a line: a word and arguments in hexadecimal digits, "-" for no bytes.
+
+#![targets("x86_64-linux")]
+
+use treelog::{consistent, verify_inclusion};
+use treelog_note::{Key, note};
+
+fn value(digit: u8) -> Option<u8> {
+    match digit {
+        b'0'..=b'9' => Some(digit - b'0'),
+        b'a'..=b'f' => Some(digit - b'a' + 10),
+        _ => None,
+    }
+}
+
+fn bytes(word: &str) -> Option<Vec<u8>> {
+    let mut all = Vec::new();
+    if word == "-" { return Some(all); }
+    let mut high = None;
+    for &digit in word.as_bytes() {
+        let value = value(digit)?;
+        match high {
+            None => high = Some(value),
+            Some(first) => {
+                all.push(first.wrapping_mul(16) | value);
+                high = None;
+            }
+        }
+    }
+    if high.is_some() { return None; }
+    Some(all)
+}
+
+fn hash(word: &str) -> Option<[u8; 32]> {
+    bytes(word)?.as_slice().as_array::<32>().copied()
+}
+
+fn path(word: &str) -> Option<Vec<[u8; 32]>> {
+    let mut all = Vec::new();
+    for piece in bytes(word)?.chunks(32) {
+        all.push(*piece.as_array::<32>()?);
+    }
+    Some(all)
+}
+
+fn yes(answer: bool) -> Option<String> {
+    Some(String::from(if answer { "yes" } else { "no" }))
+}
+
+fn hex(all: &[u8]) -> String {
+    let mut text = String::new();
+    for byte in all { text.push_str(&format!("{byte:02x}")); }
+    text
+}
+
+/// None if the case can't be read.
+fn answer(line: &str) -> Option<String> {
+    let words: Vec<&str> = line.split(' ').collect();
+    match words.as_slice() {
+        ["inclusion", i, n, p, entry, root] =>
+            yes(verify_inclusion(i.parse().ok()?, n.parse().ok()?, &path(p)?, &bytes(entry)?, &hash(root)?)),
+        ["consistent", m, n, p, old, new] =>
+            yes(consistent(m.parse().ok()?, n.parse().ok()?, &path(p)?, &hash(old)?, &hash(new)?)),
+        ["key", text] => yes(Key::read(&bytes(text)?).is_some()),
+        ["note", key, raw] => {
+            let raw = bytes(raw)?;
+            match note(&Key::read(&bytes(key)?)?, &raw) {
+                Some((body, _)) => Some(hex(body)),
+                None => yes(false),
+            }
+        }
+        ["head", key, header, raw] => {
+            let raw = bytes(raw)?;
+            match Key::read(&bytes(key)?)?.tree_head(&raw, &bytes(header)?) {
+                Some(head) => Some(format!("{} {}", head.size, hex(&head.root))),
+                None => yes(false),
+            }
+        }
+        _ => None,
+    }
+}
+
+#[unconfined]
+fn main() -> u8 {
+    let Some(name) = std::env::args().nth(1) else { return 2; };
+    let Ok(cases) = std::fs::read_to_string(name) else { return 2; };
+    for line in cases.lines() {
+        println!("{}", answer(line).unwrap_or(String::from("unreadable")));
+    }
+    0
+}
