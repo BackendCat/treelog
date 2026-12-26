@@ -1,6 +1,6 @@
 # What treelog promises
 
-About version 1.0.0. *Proof*: AnTT checked the contract or theorem that is named, for every input, in a build with proofs. Theorems are in `specs/` and `note/specs/`, contracts in `src/lib.rt`, `note/src/lib.rt` and `note/src/key.rt`. *Tests* are functions in `src/vectors.rt` and `note/src/tests.rt`, or files in `tests/`.
+For 1.0.0, *proof* means AnTT checked the named contract or theorem for every input. See `specs/`, `src/lib.rt`, `note/specs/`, `note/src/{lib,key}.rt` and `examples/go_sum/src/main.rt`. *Tests* include `src/vectors.rt`, `note/src/tests.rt`, `tests/` and `examples/go_sum/test_tiles.py`.
 
 **The proofs say what a yes means, and hardly ever that it comes.** A program that refuses every note keeps the proofs about notes. That good ones are taken is tested.
 
