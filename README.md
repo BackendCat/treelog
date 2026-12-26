@@ -17,6 +17,8 @@ Rattle is a research preview. Nobody has audited treelog.
 
 [Go's saved reply](examples/go_sum/data) puts `uuid` at entry 22152757. The first 74886601 entries still match.
 [This client](examples/go_sum/src/main.rt) checks the log without hashing the module.
+Its proved decision checks both paths against the same newer head and checks the start of the record.
+Give the full `MODULE@VERSION`. A module name alone can match any version.
 
 ```text
 $ bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 $PWD/examples/go_sum/data
@@ -29,7 +31,7 @@ Its first 74886601 are as they were in an older head.
 The older signed head comes from the [lookup response](examples/go_sum/data/lookup) saved on 2026-12-26.
 The client checks the two heads and the record.
 
-<!-- example: examples/go_sum/src/main.rt 22-44 -->
+<!-- example: examples/go_sum/src/main.rt 22-37 -->
 ```rust
 /// `now` is a newer head of the log. The two proofs belong to its tree.
 fn checked<'a>(
@@ -42,15 +44,8 @@ fn checked<'a>(
     let key = Key::read(KEY).ok_or("the key is damaged")?;
     let (index, record, head) = parts(lookup).ok_or("the answer has another form")?;
     let then = key.tree_head(head, HEADER).ok_or("the answer isn't signed by the log")?;
-    if !consistent(then.size, now.size, consistency, &then.root, &now.root) {
-        return Err("the log changed or lost older entries");
-    }
-    if !verify_inclusion(index, now.size, inclusion, record, &now.root) {
-        return Err("the record isn't in the log");
-    }
-    // The server chose the index, so the record can be a true one about something else.
-    if !record.starts_with(format!("{} ", module.replace("@", " ")).as_bytes()) {
-        return Err("the record is about another module");
+    if let Some(reason) = assess(index, record, module.as_bytes(), &then, now, inclusion, consistency) {
+        return Err(reason);
     }
     Ok(Answer { index, record, then })
 }

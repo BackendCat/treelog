@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use List, ℕ, [], cond, eqb, ◌∷◌, ◌≡◌, true, Some
+from Rattle.core.specs.Sequences.Search use starts_with
+from Rattle.treelog.specs use Consistent, inclusion
+
+-- Each @ becomes a space. One more space separates the checksum.
+abbrev pub prefix : List ℕ → List ℕ
+prefix [] = [ 32 ]
+prefix (b ∷ rest) = cond (eqb b 64) 32 b ∷ prefix rest
+
+-- Both paths must end at the very same size and root.
+abbrev pub Matches : ℕ → List ℕ → List ℕ → ℕ → List ℕ → ℕ → List ℕ →
+    List (List ℕ) → List (List ℕ) → Type 0
+Matches i record_bytes request m old n latest path growth =
+  Consistent m n growth old latest
+  × (inclusion i n path record_bytes ≡ Some latest)
+  × (starts_with eqb record_bytes (prefix request) ≡ true)

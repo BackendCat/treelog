@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.go_sum.crate.given use assess-given
+from Rattle.go_sum.specs use prefix
+from RattleGenerated.Prelude use ◌≡◌, ◌++◌
+
+abbrev pub assess {𝓁} : assess-given {𝓁, _}
+assess = record {
+  loop-b = λ now. now.wanted ++ prefix now.b-iterator ≡ prefix now.request.now;
+}

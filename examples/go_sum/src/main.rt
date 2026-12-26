@@ -30,17 +30,36 @@ fn checked<'a>(
     let key = Key::read(KEY).ok_or("the key is damaged")?;
     let (index, record, head) = parts(lookup).ok_or("the answer has another form")?;
     let then = key.tree_head(head, HEADER).ok_or("the answer isn't signed by the log")?;
-    if !consistent(then.size, now.size, consistency, &then.root, &now.root) {
-        return Err("the log changed or lost older entries");
-    }
-    if !verify_inclusion(index, now.size, inclusion, record, &now.root) {
-        return Err("the record isn't in the log");
-    }
-    // The server chose the index, so the record can be a true one about something else.
-    if !record.starts_with(format!("{} ", module.replace("@", " ")).as_bytes()) {
-        return Err("the record is about another module");
+    if let Some(reason) = assess(index, record, module.as_bytes(), &then, now, inclusion, consistency) {
+        return Err(reason);
     }
     Ok(Answer { index, record, then })
+}
+
+/// A record can be genuine and still be about another module.
+#[total]
+fn assess(index: usize, record: &[u8], request: &[u8], then: &Checkpoint<'_>, now: &Checkpoint<'_>,
+          inclusion: &[[u8; 32]], consistency: &[[u8; 32]]) -> Option<&'static str>
+    ensures {
+        (result ≡ None) ↔ specs.Matches index record.now request.now then.now.size then.now.root
+            now.now.size now.now.root inclusion.now consistency.now
+    }
+{
+    if !consistent(then.size, now.size, consistency, &then.root, &now.root) {
+        return Some("the log changed or lost older entries");
+    }
+    if !verify_inclusion(index, now.size, inclusion, record, &now.root) {
+        return Some("the record isn't in the log");
+    }
+    let mut wanted = Vec::new();
+    for &b in request {
+        wanted.push(if b == b'@' { b' ' } else { b });
+    }
+    wanted.push(b' ');
+    if !record.starts_with(&wanted) {
+        return Some("the record is about another module");
+    }
+    None
 }
 
 /// The index, the record and the signed head: a line, lines, an empty line and the rest.
