@@ -144,7 +144,7 @@ The first two hold unless two different texts among those hashed for them have t
 - **It fetches nothing** and reads no tiles, in which most logs serve their hashes. [fetch.py](examples/go_sum/fetch.py) makes the paths from them.
 - All is held in memory, so limit the size of what you download. A note can have 100 signatures.
 
-**Which one?** In Go, take [golang.org/x/mod/sumdb](https://pkg.go.dev/golang.org/x/mod/sumdb), which also fetches, stores and checks ML-DSA, or [transparency-dev](https://github.com/transparency-dev), which has witnesses too. In Rattle, [rattle-merkle](https://github.com/PraxisGrove/rattle-merkle) has the same tree and sum trees, with the proofs turned off and no signatures.
+**Which one?** In Go, take [golang.org/x/mod/sumdb](https://pkg.go.dev/golang.org/x/mod/sumdb), which also fetches, stores and checks ML-DSA, or [transparency-dev](https://github.com/transparency-dev), which has witnesses too. In Rattle, [rattle-merkle](https://github.com/PraxisGrove/rattle-merkle) has the same tree and sum trees, with the proofs turned off and no signatures. [rattle-seeds](https://github.com/apenugon/rattle-seeds) hashes paths with BLAKE3 and Keccak too, and you give it the directions.
 
 ## Documentation
 
