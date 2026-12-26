@@ -182,7 +182,7 @@ The first two hold unless two different texts among those hashed for them have t
 
 ## Compared to
 
-In Go, take [golang.org/x/mod/sumdb](https://pkg.go.dev/golang.org/x/mod/sumdb), which also fetches, stores and checks ML-DSA, or [transparency-dev](https://github.com/transparency-dev), which has witnesses too. In Rattle, [rattle-merkle](https://github.com/PraxisGrove/rattle-merkle) has the same tree and sum trees, with the proofs turned off and no signatures. [rattle-seeds](https://github.com/apenugon/rattle-seeds) hashes paths with BLAKE3 and Keccak too, and you give it the directions.
+In Go, take [golang.org/x/mod/sumdb](https://pkg.go.dev/golang.org/x/mod/sumdb), with your `ClientOps` for downloads and storage (one key per client, possibly ML-DSA-44), or [transparency-dev](https://github.com/transparency-dev), which has witnesses too. In Rattle, [rattle-merkle](https://github.com/PraxisGrove/rattle-merkle) has the same tree and sum trees, with the proofs turned off and no signatures. [rattle-seeds](https://github.com/apenugon/rattle-seeds) hashes paths with BLAKE3 and Keccak too, and you give it the directions.
 
 ## Documentation
 
