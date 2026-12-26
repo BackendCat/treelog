@@ -22,10 +22,9 @@ Rattle is a research preview. Nobody has audited treelog.
 [Go's saved reply](examples/go_sum/data) puts `uuid` at entry 22152757. The first 74886601 entries still match.
 [This client](examples/go_sum/src/main.rt) checks the log without hashing the module.
 It checks that the record belongs to the newer tree and that this tree begins with the older one. It matches the requested name and version as a prefix. It does not parse the checksum fields.
-Give the full `MODULE@VERSION`. A module name alone can match any version.
+[Install](#install) runs this example in `treelog-1.0.0`. Use `MODULE@VERSION` for an exact version.
 
 ```text
-$ bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 $PWD/examples/go_sum/data
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
 is entry 22152757 of the 74893997 that sum.golang.org signed.
