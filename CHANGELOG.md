@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 - unreleased
+## 0.1.0 - 2026-12-26
 
 The first version. [docs/guarantees.md](docs/guarantees.md) lists what it promises, and what holds each promise.
 
