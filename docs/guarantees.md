@@ -103,7 +103,7 @@ Only treelog takes sizes from 2^63 to 2^64 - 1.
 - **A diagnosis of who is wrong.** The [path checks](stable.md) distinguish shape and root failures.
 - **That every note that the standard allows is taken.** Known: not with more than 100 signatures, and not if a second good signature repeats name and id in a checkpoint, which the standard forbids.
 - **What a `Verifier` of your own means.** The proofs then speak of the check that you wrote down. `Key` is the only one here.
-- **A bound on memory.** Notes, paths and entries are copied. Limit them before you call.
+- **A memory bound.** Limit inputs. Checkpoints borrow notes and path checks borrow hashes. Path decoding and entry hashing allocate.
 
 ## Using another release
 
