@@ -55,7 +55,7 @@ fn checked<'a>(
 }
 ```
 
-For a fresh answer, run `python3 examples/go_sum/fetch.py MODULE@VERSION FOLDER` with curl installed. Choose an empty folder. The script replaces files there.
+With curl, run `python3 examples/go_sum/fetch.py MODULE@VERSION FOLDER` in the source tree. Give a fresh empty output folder each time. Discard it on error.
 Use that module and folder in the command above.
 
 ## Paths from a tiled log
