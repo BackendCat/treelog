@@ -1,0 +1,160 @@
+-- The log's tree (RFC 6962, section 2.1), and why a path to its root pins the entry at one place.
+-- `split` is the largest power of two below the size; the theorem needs only that it cuts both sides down.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌<◌, ◌≤◌
+from native.List use drop, get_elem?, length, length-drop, length-take_of_le, take
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub record Hashing : Type 0 where
+  pub hash : List ℕ → List ℕ
+  pub hash-length : (bytes : List ℕ) → length (hash bytes) ≡ 32
+  pub split : ℕ → ℕ
+  pub split-low : (m : ℕ) → 0 < split (suc (suc m))
+  pub split-high : (m : ℕ) → split (suc (suc m)) < suc (suc m)
+
+-- Two texts with one hash exist for every hash of 32 bytes, so "or a collision exists" would say nothing. The theorem
+-- names the texts instead: `Seen` holds for each text that was hashed for this tree and this path.
+abbrev pub Apart : Hashing → (Seen : List ℕ → Type 0) → Type 0
+Apart h Seen = (a b : List ℕ) → Seen a → Seen b → h.hash a ≡ h.hash b → a ≡ b
+
+abbrev pub leaf : Hashing → List ℕ → List ℕ
+leaf h entry = h.hash (0 ∷ entry)
+
+abbrev pub node : Hashing → (left right : List ℕ) → List ℕ
+node h left right = h.hash (1 ∷ (left ++ right))
+
+-- MTH of RFC 6962. `fuel` only makes the recursion end; the number of entries is enough.
+abbrev pub root_of : (h : Hashing) (fuel : ℕ) → List (List ℕ) → List ℕ
+root_of h zero entries = []
+root_of h (suc fuel) [] = h.hash []
+root_of h (suc fuel) (entry ∷ []) = leaf h entry
+root_of h (suc fuel) (a ∷ b ∷ rest) =
+    node h (root_of h fuel (take (h.split (length (a ∷ b ∷ rest))) (a ∷ b ∷ rest)))
+      (root_of h fuel (drop (h.split (length (a ∷ b ∷ rest))) (a ∷ b ∷ rest)))
+
+-- The path, from the root down, leads from `start` at `index` in a tree of `size` entries up to `root`.
+abbrev pub Climbs : (h : Hashing) (fuel index size : ℕ) (path : List (List ℕ)) (start root : List ℕ) → Type 0
+Climbs h zero index size path start root = ⊥
+Climbs h (suc fuel) index zero path start root = ⊥
+Climbs h (suc fuel) index (suc zero) path start root = (index ≡ 0) × (path ≡ []) × (root ≡ start)
+Climbs h (suc fuel) index (suc (suc m)) [] start root = ⊥
+Climbs h (suc fuel) index (suc (suc m)) (top ∷ path) start root =
+    ((below : List ℕ) × (index < h.split (suc (suc m))) × (length below ≡ 32)
+      × Climbs h fuel index (h.split (suc (suc m))) path start below × (root ≡ node h below top))
+    ⊎ ((below : List ℕ) × (h.split (suc (suc m)) ≤ index) × (length top ≡ 32)
+      × Climbs h fuel (index - h.split (suc (suc m))) (suc (suc m) - h.split (suc (suc m))) path start below
+      × (root ≡ node h top below))
+
+-- `Seen` holds for each text that `root_of` hashes.
+abbrev pub TreeSeen : (Seen : List ℕ → Type 0) (h : Hashing) (fuel : ℕ) → List (List ℕ) → Type 0
+TreeSeen Seen h zero entries = Unit {0}
+TreeSeen Seen h (suc fuel) [] = Seen []
+TreeSeen Seen h (suc fuel) (entry ∷ []) = Seen (0 ∷ entry)
+TreeSeen Seen h (suc fuel) (a ∷ b ∷ rest) =
+    Seen (1 ∷ (root_of h fuel (take (h.split (length (a ∷ b ∷ rest))) (a ∷ b ∷ rest))
+        ++ root_of h fuel (drop (h.split (length (a ∷ b ∷ rest))) (a ∷ b ∷ rest))))
+    × TreeSeen Seen h fuel (take (h.split (length (a ∷ b ∷ rest))) (a ∷ b ∷ rest))
+    × TreeSeen Seen h fuel (drop (h.split (length (a ∷ b ∷ rest))) (a ∷ b ∷ rest))
+
+-- `Seen` holds for each text that is hashed on the way up.
+abbrev pub PathSeen : (Seen : List ℕ → Type 0) (h : Hashing) (fuel index size : ℕ) (path : List (List ℕ)) (start root : List ℕ)
+    → Climbs h fuel index size path start root → Type 0
+PathSeen Seen h zero index size path start root climbs = ⊥
+PathSeen Seen h (suc fuel) index zero path start root climbs = ⊥
+PathSeen Seen h (suc fuel) index (suc zero) path start root climbs = Unit {0}
+PathSeen Seen h (suc fuel) index (suc (suc m)) [] start root climbs = ⊥
+PathSeen Seen h (suc fuel) index (suc (suc m)) (top ∷ path) start root (inl way) =
+    Seen (1 ∷ (way.0 ++ top)) × PathSeen Seen h fuel index (h.split (suc (suc m))) path start way.0 way.3
+PathSeen Seen h (suc fuel) index (suc (suc m)) (top ∷ path) start root (inr way) =
+    Seen (1 ∷ (top ++ way.0))
+    × PathSeen Seen h fuel (index - h.split (suc (suc m))) (suc (suc m) - h.split (suc (suc m))) path start way.0 way.3
+
+-- ---- Lists
+
+pub heads : {a b : ℕ} {s t : List ℕ} → a ∷ s ≡ b ∷ t → a ≡ b
+heads p = cc p
+
+pub tails : {a b : ℕ} {s t : List ℕ} → a ∷ s ≡ b ∷ t → s ≡ t
+tails p = cc p
+
+-- Two texts cut at the same length are equal part by part.
+pub cut : (s s' t t' : List ℕ) → length s ≡ length s' → s ++ t ≡ s' ++ t' → (s ≡ s') × (t ≡ t')
+cut [] [] t t' e p = (refl, p)
+cut [] (b ∷ s') t t' e p = absurd (omega e)
+cut (a ∷ s) [] t t' e p = absurd (omega e)
+cut (a ∷ s) (b ∷ s') t t' e p =
+    let rest = cut s s' t t' (omega e) (tails p) in
+    (cc (heads p, rest.0), rest.1)
+
+pub at_take : (k i : ℕ) (entries : List (List ℕ)) → i < k → get_elem? (take k entries) i ≡ get_elem? entries i
+at_take zero i entries lt = absurd (omega lt)
+at_take (suc k) i [] lt = refl
+at_take (suc k) zero (e ∷ rest) lt = refl
+at_take (suc k) (suc i) (e ∷ rest) lt = at_take k i rest (omega lt)
+
+pub at_drop : (k i : ℕ) (entries : List (List ℕ)) → k ≤ i → get_elem? (drop k entries) (i - k) ≡ get_elem? entries i
+at_drop zero i entries le = ap (λ n. get_elem? entries n) omega
+at_drop (suc k) zero entries le = absurd (omega le)
+at_drop (suc k) (suc i) [] le = nothing (suc i - suc k)
+  where
+    nothing : (n : ℕ) → get_elem? {A = List ℕ} [] n ≡ none
+    nothing n = refl
+at_drop (suc k) (suc i) (e ∷ rest) le =
+    ap (λ n. get_elem? (drop k rest) n) omega ∙ at_drop k i rest (omega le)
+
+-- ---- What a hash pins
+
+pub root-length : (h : Hashing) (fuel : ℕ) (entries : List (List ℕ)) → 0 < fuel → length (root_of h fuel entries) ≡ 32
+root-length h zero entries lt = absurd (omega lt)
+root-length h (suc fuel) [] lt = h.hash-length []
+root-length h (suc fuel) (e ∷ []) lt = h.hash-length (0 ∷ e)
+root-length h (suc fuel) (a ∷ b ∷ rest) lt = h.hash-length _
+
+-- A subtree of another size or root that is equal: the way up and what was seen on it move along together.
+abbrev pub Way : (Seen : List ℕ → Type 0) (h : Hashing) (fuel index size : ℕ) (path : List (List ℕ)) (start root : List ℕ) → Type 0
+Way Seen h fuel index size path start root =
+    (climbs : Climbs h fuel index size path start root) × PathSeen Seen h fuel index size path start root climbs
+
+pub moved : (Seen : List ℕ → Type 0) (h : Hashing) (fuel index : ℕ) (path : List (List ℕ)) (start : List ℕ) (n n' : ℕ) (r r' : List ℕ)
+    → n ≡ n' → r ≡ r' → Way Seen h fuel index n path start r → Way Seen h fuel index n' path start r'
+moved Seen h fuel index path start n n' r r' p q way =
+    subst (λ m. Way Seen h fuel index m path start r') p (subst (λ t. Way Seen h fuel index n path start t) q way)
+
+-- **If a path leads from an entry to the root of a tree, the tree has that entry at that place**, as long as no two
+-- different texts that were hashed for the two of them have the same hash.
+pub pinned : (Seen : List ℕ → Type 0) (h : Hashing) → Apart h Seen
+    → (fuel index : ℕ) (entries path : List (List ℕ)) (entry : List ℕ) → length entries ≤ fuel
+    → TreeSeen Seen h fuel entries → Seen (0 ∷ entry)
+    → Way Seen h fuel index (length entries) path (leaf h entry) (root_of h fuel entries)
+    → get_elem? entries index ≡ some entry
+pinned Seen h apart zero index entries path entry fits tree seen way = absurd way.0
+pinned Seen h apart (suc fuel) index [] path entry fits tree seen way = absurd way.0
+pinned Seen h apart (suc fuel) index (e ∷ []) path entry fits tree seen way =
+    ap (λ i. get_elem? (e ∷ []) i) way.0.0 ∙ ap some (tails (apart (0 ∷ e) (0 ∷ entry) tree seen way.0.2))
+pinned Seen h apart (suc fuel) index (a ∷ b ∷ rest) [] entry fits tree seen way = absurd way.0
+pinned Seen h apart (suc fuel) index (a ∷ b ∷ rest) (top ∷ path) entry fits tree seen (inl way, on) =
+    let all : List (List ℕ) = a ∷ b ∷ rest in
+    let k : ℕ = h.split (length all) in
+    let low : 0 < k = h.split-low (length rest) in
+    let high : k < length all = h.split-high (length rest) in
+    let first : length (take k all) ≡ k = length-take_of_le k all (omega high) in
+    let same = cut (root_of h fuel (take k all)) way.0 (root_of h fuel (drop k all)) top
+          (root-length h fuel (take k all) (omega fits) ∙ sym way.2) (tails (apart _ _ tree.0 on.0 way.4)) in
+    sym (at_take k index all way.1)
+      ∙ pinned Seen h apart fuel index (take k all) path entry (omega (first, high, fits)) tree.1 seen
+        (moved Seen h fuel index path (leaf h entry) k (length (take k all)) way.0 (root_of h fuel (take k all))
+          (sym first) (sym same.0) (way.3, on.1))
+pinned Seen h apart (suc fuel) index (a ∷ b ∷ rest) (top ∷ path) entry fits tree seen (inr way, on) =
+    let all : List (List ℕ) = a ∷ b ∷ rest in
+    let k : ℕ = h.split (length all) in
+    let low : 0 < k = h.split-low (length rest) in
+    let second : length (drop k all) ≡ length all - k = length-drop k all in
+    let same = cut (root_of h fuel (take k all)) top (root_of h fuel (drop k all)) way.0
+          (root-length h fuel (take k all) (omega fits) ∙ sym way.2) (tails (apart _ _ tree.0 on.0 way.4)) in
+    sym (at_drop k index all way.1)
+      ∙ pinned Seen h apart fuel (index - k) (drop k all) path entry (omega (second, low, fits)) tree.2 seen
+        (moved Seen h fuel (index - k) path (leaf h entry) (length all - k) (length (drop k all)) way.0 (root_of h fuel (drop k all))
+          (sym second) (sym same.1) (way.3, on.1))

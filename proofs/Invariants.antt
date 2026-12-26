@@ -1,0 +1,8 @@
+from RattleOwnership.References use RefValue
+from RattleGenerated.Prelude use List, length, ℕ
+
+abbrev pub root-size : RefValue (List (List ℕ)) → ℕ
+root-size entries = length entries.now
+
+abbrev pub ascend-size : ℕ → ℕ → RefValue (List (List ℕ)) → RefValue (List ℕ) → ℕ
+ascend-size i n path start = n

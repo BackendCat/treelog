@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto, with_powers
+from Rattle.treelog.specs use bounds
+
+from Prim.Native.Nat use log2, suc, zero
+from RattleGenerated.Prelude use usize_bits, List, length, take, drop, ℕ, ◌-◌, ◌^◌, ◌<◌, ◌≤◌, ◌≡◌, ◌∷◌, [], refl
+from Rattle.treelog.specs use rfc, split, root_of
+from Rattle.treelog.specs.Tree use node
+from std.Path use ap
+from native.List use lengths
+use Rattle.treelog.crate.needs as needs
+from std.List use reverse, reverse-append
+from RattleGenerated.Prelude use ◌++◌
+
+pub last-first : (xs : List (List ℕ)) (x : List ℕ) → reverse (xs ++ [ x ]) ≡ x ∷ reverse xs
+last-first xs x = reverse-append xs [ x ]
+
+pub ruleset default_tactic = (auto, with_powers, bounds, last-first)
+
+pub split-overflow_sub-bits-2 {𝓁} : needs.split-overflow_sub-bits-2-goal {𝓁}
+split-overflow_sub-bits-2 known = grind_qf (known.leading_zeros.ensures.value.above_one (omega known.requires))
+
+pub split-prove {𝓁} : needs.split-prove-goal {𝓁}
+split-prove known = ap (λ i. 2 ^ i) (grind_qf (known.leading_zeros.ensures.value.above_one (omega known.requires)))
+
+join : (xs : List (List ℕ)) (fuel : ℕ) → 1 < length xs → length xs < fuel →
+    root_of rfc fuel xs ≡ node rfc (root_of rfc (fuel - 1) (take (split (length xs)) xs))
+                                  (root_of rfc (fuel - 1) (drop (split (length xs)) xs))
+join [] f big ok = absurd (omega big)
+join (x ∷ []) f big ok = absurd (omega big)
+join (x ∷ y ∷ xs) zero big ok = absurd (omega ok)
+join (x ∷ y ∷ xs) (suc f) big ok = rw (let same : suc f - 1 ≡ f = omega in same) refl
+
+pub root-returns {𝓁} : needs.root-returns-goal {𝓁}
+root-returns known fuel ok =
+    let l = known.root.ensures.value (fuel - 1) (grind (lengths, ok)) in
+    let r = known.root-2.ensures.value (fuel - 1) (grind (lengths, ok)) in
+    grind_qf (l, r, join known.args.entries.now fuel grind_qf ok)

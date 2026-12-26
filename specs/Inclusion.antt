@@ -1,0 +1,69 @@
+from Prim.Native.Nat use suc, zero, ℕ, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Option, Some, None, true, false, Bool, cond, ltb, eqb
+from Rattle.treelog.specs use rfc, split, bounds, Bytes, Path, pair, ascend, inclusion
+from Rattle.treelog.specs.Tree use root_of, Climbs, PathSeen, TreeSeen, Apart, leaf, node, pinned
+from native.List use get_elem?, length
+from std.List use [], reverse, ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Wide : Path → Type 0
+Wide [] = Unit {0}
+Wide (x ∷ xs) = (length x ≡ 32) × Wide xs
+
+invert : (side : Bool) (top : Bytes) (sub : Option Bytes) (root : Bytes) →
+    pair side top sub ≡ Some root →
+    (below : Bytes) × (sub ≡ Some below) × (root ≡ cond side (node rfc below top) (node rfc top below))
+invert side top None root p = absurd (cc p)
+invert side top (Some below) root p = (below, refl, cc p)
+
+pub sound : (f i n : ℕ) (xs : Path) (start root : Bytes) → i < n → n ≤ f →
+    Wide xs → length start ≡ 32 → ascend i n xs start ≡ Some root →
+    (Climbs rfc f i n xs start root) × (length root ≡ 32)
+sound zero i n xs start root ok fit wide len p = absurd (omega (ok, fit))
+sound (suc f) i zero xs start root ok fit wide len p = absurd (omega ok)
+sound (suc f) i (suc zero) [] start root ok fit wide len p = ((omega ok, refl, cc p), cc (len, p))
+sound (suc f) i (suc zero) (x ∷ xs) start root ok fit wide len p = absurd (cc p)
+sound (suc f) i (suc (suc m)) [] start root ok fit wide len p = absurd (grind_qf p)
+sound (suc f) i (suc (suc m)) (x ∷ xs) start root ok fit wide len p =
+    let n = suc (suc m) in
+    let k = split n in
+    let b = bounds n omega in
+    let cases : (i < k) ⊎ (k ≤ i) = omega in
+    elim cases [
+      inl lt ↦
+        let step = invert true x (ascend i k xs start) root (grind_qf (p, lt)) in
+        let sub = sound f i k xs start step.0 lt (omega (b.1, fit)) wide.1 len step.1 in
+        (inl (step.0, lt, sub.1, sub.0, step.2), ap length step.2 ∙ rfc.hash-length _)
+    | inr ge ↦
+        let step = invert false x (ascend (i - k) (n - k) xs start) root (grind_qf (p, ge)) in
+        let sub = sound f (i - k) (n - k) xs start step.0 (omega (ge, ok)) (omega (b.0, fit)) wide.1 len step.1 in
+        (inr (step.0, ge, wide.0, sub.0, step.2), ap length step.2 ∙ rfc.hash-length _)
+    ]
+
+pub complete : (f i n : ℕ) (xs : Path) (start root : Bytes) →
+    Climbs rfc f i n xs start root → ascend i n xs start ≡ Some root
+complete zero i n xs start root c = absurd c
+complete (suc f) i zero xs start root c = absurd c
+complete (suc f) i (suc zero) xs start root c = rw (c.1, c.2) refl
+complete (suc f) i (suc (suc m)) [] start root c = absurd c
+complete (suc f) i (suc (suc m)) (x ∷ xs) start root (inl c) =
+    grind_qf (c.1, c.4, complete f i (split (suc (suc m))) xs start c.0 c.3)
+complete (suc f) i (suc (suc m)) (x ∷ xs) start root (inr c) =
+    let k = split (suc (suc m)) in
+    grind_qf (c.1, c.4, complete f (i - k) (suc (suc m) - k) xs start c.0 c.3)
+
+-- A successful call supplies the climb. The only separation needed is on
+-- texts hashed by that climb and the given log.
+pub included : (f i : ℕ) (entries path : Path) (entry : Bytes) →
+    length entries ≤ f → Wide (reverse path) →
+    inclusion i (length entries) path entry ≡ Some (root_of rfc f entries) →
+    (c : Climbs rfc f i (length entries) (reverse path) (leaf rfc entry) (root_of rfc f entries)) ×
+    ((Seen : Bytes → Type 0) → Apart rfc Seen → TreeSeen Seen rfc f entries →
+      Seen (0 ∷ entry) →
+      PathSeen Seen rfc f i (length entries) (reverse path) (leaf rfc entry) (root_of rfc f entries) c →
+      get_elem? entries i ≡ Some entry)
+included f i entries path entry fit wide p =
+    let c = (sound f i (length entries) (reverse path) (leaf rfc entry) (root_of rfc f entries)
+               (grind_qf p) fit wide (rfc.hash-length _) (grind_qf p)).0 in
+    (c, λ Seen apart tree seen on. pinned Seen rfc apart f i entries (reverse path) entry fit tree seen (c, on))

@@ -1,0 +1,71 @@
+#![targets("x86_64-linux")]
+#![total]
+
+use sha256::sha256;
+ghost { from Rattle.sha256.specs use sha256 as digest };
+
+pub fn leaf(entry: &[u8]) -> [u8; 32]
+    ensures { result ≡ digest (0 ∷ entry.now) }
+{
+    let mut input = Vec::new();
+    input.push(0);
+    input.extend_from_slice(entry);
+    sha256(&input)
+}
+
+pub fn node(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32]
+    ensures { result ≡ digest (1 ∷ (left.now ++ right.now)) }
+{
+    let mut input = Vec::new();
+    input.push(1);
+    input.extend_from_slice(left);
+    input.extend_from_slice(right);
+    sha256(&input)
+}
+
+fn split(n: usize) -> usize
+    requires { 1 < n }
+    ensures value { result ≡ specs.split n }
+    ensures bounds { (0 < result) × (result < n) }
+{
+    let bits = 63 - ((n - 1) as u64).leading_zeros();
+    prove! { 2 ^ bits ≡ specs.split n };
+    1usize << bits
+}
+
+pub fn root(entries: &[Vec<u8>]) -> [u8; 32]
+    ensures { (fuel : ℕ) → length entries.now < fuel → result ≡ specs.root_of specs.rfc fuel entries.now }
+{
+    let n = entries.len();
+    if n == 0 { return sha256(&[]); }
+    if n == 1 { return leaf(&entries[0]); }
+    let k = split(n);
+    node(&root(&entries[..k]), &root(&entries[k..]))
+}
+
+ghost { from std.List use reverse };
+
+fn ascend(i: usize, n: usize, path: &[[u8; 32]], start: &[u8; 32]) -> Option<[u8; 32]>
+    requires { i < n }
+    ensures { result ≡ specs.ascend i n (reverse path.now) start.now }
+{
+    let Some((top, rest)) = path.split_last() else {
+        if n == 1 { return Some(*start); }
+        return None;
+    };
+    if n == 1 { return None; }
+    let k = split(n);
+    if i < k {
+        let Some(below) = ascend(i, k, rest, start) else { return None; };
+        return Some(node(&below, top));
+    }
+    let Some(below) = ascend(i - k, n - k, rest, start) else { return None; };
+    Some(node(top, &below))
+}
+
+pub fn inclusion(i: usize, n: usize, path: &[[u8; 32]], entry: &[u8]) -> Option<[u8; 32]>
+    ensures { result ≡ specs.inclusion i n path.now entry.now }
+{
+    if i >= n { return None; }
+    ascend(i, n, path, &leaf(entry))
+}

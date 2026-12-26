@@ -1,0 +1,78 @@
+pub mod Tree
+pub mod Inclusion
+from Prim.Native.Nat use log2, suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.sha256.specs use sha256, hash_blocks, compress, initial, bytes_of_words
+pub from Rattle.treelog.specs.Tree use Hashing, root_of
+from native.Bits use log2_self-le, lt-log2_self
+from native.Nat use one-le-pow, two-pow-succ, pow-le-pow_right
+from native.List use length, take, drop
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from RattleGenerated.Prelude use cond, ltb, eqb, Option, Some, None, Bool, true, false
+from Rattle.treelog.specs.Tree use node, leaf
+from std.List use reverse, ◌++◌
+
+words : (s b : List ℕ) (n : ℕ) → length s ≡ 8 → length (hash_blocks s b n) ≡ 8
+unfolding hash_blocks compress
+words s b zero ok = ok
+words s b (suc n) ok = words (compress s (take 64 b)) (drop 64 b) n refl
+
+bytes-end : (s : List ℕ) → length s ≡ 0 → length (bytes_of_words s) ≡ 0
+unfolding bytes_of_words
+bytes-end [] ok = refl
+bytes-end (x ∷ xs) ok = absurd (omega ok)
+
+width : (s : List ℕ) → length s ≡ 8 → length (bytes_of_words s) ≡ 32
+unfolding bytes_of_words
+width ([]) ok = absurd (omega ok)
+width (a ∷ []) ok = absurd (omega ok)
+width (a ∷ b ∷ []) ok = absurd (omega ok)
+width (a ∷ b ∷ c ∷ []) ok = absurd (omega ok)
+width (a ∷ b ∷ c ∷ d ∷ []) ok = absurd (omega ok)
+width (a ∷ b ∷ c ∷ d ∷ e ∷ []) ok = absurd (omega ok)
+width (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ []) ok = absurd (omega ok)
+width (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ []) ok = absurd (omega ok)
+width (a ∷ b ∷ c ∷ d ∷ e ∷ f ∷ g ∷ h ∷ more) ok = grind (bytes-end more (omega ok))
+
+pub digest-width : (b : List ℕ) → length (sha256 b) ≡ 32
+unfolding sha256 initial
+digest-width b = width _ (words initial _ _ refl)
+
+-- The high bit of the last index. For exact powers of two this halves the size.
+abbrev pub split : ℕ → ℕ
+split n = 2 ^ log2 (n - 1)
+
+pub bounds : (n : ℕ) → 1 < n → (0 < split n) × (split n < n) × (n ≤ split n + split n)
+bounds n big = (one-le-pow (log2 (n - 1)) 2 omega, omega (log2_self-le (n - 1) (omega big)),
+    omega (lt-log2_self (n - 1), two-pow-succ (log2 (n - 1))))
+
+abbrev pub rfc : Hashing
+rfc = record {
+  hash = sha256;
+  hash-length = digest-width;
+  split = split;
+  split-low = λ m. (bounds (suc (suc m)) omega).0;
+  split-high = λ m. (bounds (suc (suc m)) omega).1;
+}
+
+abbrev pub Bytes : Type 0
+Bytes = List ℕ
+
+abbrev pub Path : Type 0
+Path = List Bytes
+
+abbrev pub pair : Bool → Bytes → Option Bytes → Option Bytes
+pair side top None = None
+pair side top (Some below) = Some (cond side (node rfc below top) (node rfc top below))
+
+-- Index is in range. Each bit chooses a side. Hash on the way back out.
+abbrev pub ascend : ℕ → ℕ → Path → Bytes → Option Bytes
+ascend i n [] start = cond (eqb n 1) (Some start) None
+ascend i n (top ∷ rest) start =
+    let k = split n in
+    cond (eqb n 1) None
+      (cond (ltb i k) (pair true top (ascend i k rest start))
+        (pair false top (ascend (i - k) (n - k) rest start)))
+
+abbrev pub inclusion : ℕ → ℕ → Path → Bytes → Option Bytes
+inclusion i n path entry = cond (ltb i n) (ascend i n (reverse path) (leaf rfc entry)) None
