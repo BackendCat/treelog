@@ -12,6 +12,17 @@ pub struct Key {
 }
 
 impl Key {
+    /// A key that a log publishes in another form. None if the name is empty or has white space, a control character or a +.
+    pub fn new(name: &[u8], public: &[u8; 32]) -> Option<Key>
+        ensures {
+            (k : _) → result ≡ Some k → specs.Name name.now × (k.name ≡ name.now) × (k.public ≡ public.now)
+              × (k.id ≡ specs.key_id name.now public.now)
+        }
+    {
+        if name.len() == 0 || !clean(name, true) { return None; }
+        Some(Key { name: name.to_vec(), id: id_of(name, public), public: *public })
+    }
+
     /// Read `name+id+key`, the text that a log publishes. None if the id is not the one of this name and key, or if the key
     /// is not of Ed25519. The id has small letters.
     pub fn read(text: &[u8]) -> Option<Key>
@@ -19,13 +30,12 @@ impl Key {
     {
         let Some((name, rest)) = field(text, b'+') else { return None; };
         let Some((digits, data)) = field(rest, b'+') else { return None; };
-        if name.len() == 0 || !clean(name, true) { return None; }
         let Some(raw) = decode(data) else { return None; };
         let [1, public @ ..] = raw.as_slice() else { return None; };
         let Some(public) = public.as_array::<32>() else { return None; };
-        let id = id_of(name, public);
-        if digits != &hex(&id)[..] { return None; }
-        Some(Key { name: name.to_vec(), id, public: *public })
+        let Some(key) = Key::new(name, public) else { return None; };
+        if digits != &hex(&key.id)[..] { return None; }
+        Some(key)
     }
 
     /// Read a checkpoint of C2SP that this key signed. Its first line has to be the name of the key.

@@ -1,4 +1,4 @@
-use super::{Verifier, checkpoint, note, tree_head};
+use super::{Key, Verifier, checkpoint, hashes, note, tree_head};
 
 ghost { from Rattle.core.specs.Traits.Cmp use list_eq, is_eq, nat_cmp };
 
@@ -112,5 +112,70 @@ fn many_signatures() -> u8 {
 fn empty_tree() -> u8 {
     if accepts(b"log\n0\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n") { return 1; }
     if accepts(b"log\n0\n47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFV=\n") { return 2; }
+    0
+}
+
+// The key and the note that https://c2sp.org/signed-note@v1.1.0 shows.
+const EXAMPLE_KEY: &[u8] = b"example.com/foo+530d903a+AekyeRrm56hApGFkyQR4ZCbV54Id2LKaANYcrnKv3U2k";
+const EXAMPLE_NOTE: &[u8] = b"This is an example message.\n\n\xe2\x80\x94 example.com/foo Uw2QOkn8srV1yJGh2VYRlL1Tnagv1YEq6TfXppzi2ONncAlTgK7Ztg1ERYNZXsYjOBH3mFXmRKuwHjG1Yu72IneyaQM=\n";
+
+#[test]
+fn published_key() -> u8 {
+    let Some(key) = Key::read(EXAMPLE_KEY) else { return 1; };
+    let Some((body, keys)) = note(&key, EXAMPLE_NOTE) else { return 2; };
+    if body != b"This is an example message.\n" || keys.len() != 1 { return 3; }
+    let mut changed = EXAMPLE_NOTE.to_vec();
+    if changed.len() == 0 { return 4; }
+    changed[0] = b't';
+    if note(&key, &changed).is_some() { return 5; }
+    0
+}
+
+#[test]
+fn refused_keys() -> u8 {
+    // Another id, another name, capital letters, a byte less, and type 4, whose signatures cover another text.
+    if Key::read(b"example.com/foo+530d903b+AekyeRrm56hApGFkyQR4ZCbV54Id2LKaANYcrnKv3U2k").is_some() { return 1; }
+    if Key::read(b"example.com/fop+530d903a+AekyeRrm56hApGFkyQR4ZCbV54Id2LKaANYcrnKv3U2k").is_some() { return 2; }
+    if Key::read(b"example.com/foo+530D903A+AekyeRrm56hApGFkyQR4ZCbV54Id2LKaANYcrnKv3U2k").is_some() { return 3; }
+    if Key::read(b"example.com/foo+530d903a+AekyeRrm56hApGFkyQR4ZCbV54Id2LKaANYcrnKv3U0=").is_some() { return 4; }
+    if Key::read(b"example.com/foo+530d903a+BOkyeRrm56hApGFkyQR4ZCbV54Id2LKaANYcrnKv3U2k").is_some() { return 5; }
+    if Key::new(b"", &[7; 32]).is_some() || Key::new(b"a b", &[7; 32]).is_some() || Key::new(b"a+b", &[7; 32]).is_some() { return 6; }
+    0
+}
+
+// https://log2025-1.rekor.sigstore.dev/api/v2/checkpoint of 2026-12-26 with the first of its witnesses, and the key in
+// targets/trusted_root.json of sigstore/root-signing.
+const REKOR: &[u8] = b"log2025-1.rekor.sigstore.dev\n404995868\nl3hQuQTt894A0DMtyThYwTyqbcK8YCAwXWXgj7/Mp2g=\n\n\xe2\x80\x94 log2025-1.rekor.sigstore.dev zxGZFY2plbugqnLfFRtEzBo0YZSg60RnJF3BFObEqb6QzNrj8ElU3vXFIvkG0lhnRu6yV3xPXyeLJQqooDTHBdxAdAw=\n\xe2\x80\x94 witness.navigli.sunlight.geomys.org o+AP4gAAAABrLx7hc4Vjuo66MSCUVU5OWsiStdHbyJ2FzbX7W6OqV/9fYRtNqDsQ8PeAgwU0KomfSilNyHxbLTtaMpd6oHpISLjaCQ==\n";
+const REKOR_KEY: &[u8; 32] = b"\xb7\xca\xe5\xa7Y'\x1b\x08\xdfm\xc5\xc0`\xf6\x00\x92}\x17\x88\xbc\xf5\xc7\xc3\xb8\xb7F$\x12\x18\x9e\xdb\x8e";
+
+#[test]
+fn rekor() -> u8 {
+    let Some(key) = Key::new(b"log2025-1.rekor.sigstore.dev", REKOR_KEY) else { return 1; };
+    let Some(head) = key.checkpoint(REKOR) else { return 2; };
+    if head.origin != b"log2025-1.rekor.sigstore.dev" || head.size != 404995868 || head.extensions.len() != 0 { return 3; }
+    let Some(other) = Key::new(b"log2025-2.rekor.sigstore.dev", REKOR_KEY) else { return 4; };
+    if other.checkpoint(REKOR).is_some() { return 5; }
+    if key.tree_head(REKOR, b"log2025-2.rekor.sigstore.dev").is_some() { return 6; }
+    0
+}
+
+#[test]
+fn too_many_signatures() -> u8 {
+    let Some(key) = Key::read(EXAMPLE_KEY) else { return 1; };
+    let mut raw = EXAMPLE_NOTE.to_vec();
+    for _ in 0..99 { raw.extend_from_slice(b"\xe2\x80\x94 other AAAAAAA=\n"); }
+    if note(&key, &raw).is_none() { return 2; }
+    raw.extend_from_slice(b"\xe2\x80\x94 other AAAAAAA=\n");
+    if note(&key, &raw).is_some() { return 3; }
+    0
+}
+
+#[test]
+fn proof_lines() -> u8 {
+    let line = b"47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=\n";
+    let Some(none) = hashes(b"") else { return 1; };
+    let Some(one) = hashes(line) else { return 2; };
+    if none.len() != 0 || one.len() != 1 { return 3; }
+    if hashes(&line[..44]).is_some() || hashes(b"\n").is_some() || hashes(b"MTIzNCE=\n").is_some() { return 4; }
     0
 }
