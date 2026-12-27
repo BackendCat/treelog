@@ -22,7 +22,7 @@ Rattle is a research preview. Nobody has audited treelog.
 [Go's saved reply](examples/go_sum/data) puts `uuid` at entry 22152757. The first 74886601 entries still match.
 [This client](examples/go_sum/src/main.rt) checks the log without hashing the module.
 It checks that the record belongs to the newer tree and that this tree begins with the older one. It matches the requested name and version as a prefix. It does not parse the checksum fields.
-[Install](#install) runs this example in `treelog-1.0.0`. Use `MODULE@VERSION` for an exact version.
+[Install](#install) runs this example in `treelog-1.0.1`. Use `MODULE@VERSION` for an exact version.
 
 ```text
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
@@ -81,8 +81,8 @@ You need x86-64-v3 Linux, a C compiler, Git, curl, tar, zstd, [Bazelisk](https:/
 
 ```sh
 command -v bazel >/dev/null &&
-  curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v1.0.0.tar.gz | tar -xz &&
-  unset CDPATH && cd treelog-1.0.0 && mkdir -p .cache/upstream &&
+  curl -fL https://github.com/BackendCat/treelog/archive/refs/tags/v1.0.1.tar.gz | tar -xz &&
+  unset CDPATH && cd treelog-1.0.1 && mkdir -p .cache/upstream &&
   curl -fL https://github.com/BackendCat/rattle-prebuilt/releases/download/rattle-3237c1496/rattle-3237c1496-linux-x86_64.tar.zst |
   tar --zstd -xC .cache/upstream &&
   bazel run //examples/go_sum -- github.com/google/uuid@v1.6.0 "$PWD/examples/go_sum/data"
@@ -97,7 +97,7 @@ bazel_dep(name = "treelog")
 git_override(
     module_name = "treelog",
     remote = "https://github.com/BackendCat/treelog.git",
-    tag = "v1.0.0",
+    tag = "v1.0.1",
 )
 
 bazel_dep(name = "passhash")

@@ -1,6 +1,6 @@
 # What treelog promises
 
-For 1.0.0, *proof* means AnTT checked the named contract or theorem for every input. See `specs/`, `src/lib.rt`, `note/specs/`, `note/src/{lib,key}.rt` and `examples/go_sum/src/main.rt`. *Tests* include `src/vectors.rt`, `note/src/tests.rt`, `tests/` and `examples/go_sum/test_tiles.py`.
+For 1.0.1, *proof* means AnTT checked the named contract or theorem for every input. See `specs/`, `src/lib.rt`, `note/specs/`, `note/src/{lib,key}.rt` and `examples/go_sum/src/main.rt`. *Tests* include `src/vectors.rt`, `note/src/tests.rt`, `tests/` and `examples/go_sum/test_tiles.py`.
 
 **The proofs say what a yes means, and hardly ever that it comes.** A program that refuses every note keeps the proofs about notes. That good ones are taken is tested.
 
@@ -108,4 +108,4 @@ Only treelog takes sizes from 2^63 to 2^64 - 1.
 ## Using another release
 
 The [1.x contract](stable.md) lists the calls, proof imports and stored
-formats that stay compatible. The [caller](first-use.md) pins v1.0.0.
+formats that stay compatible. The [caller](first-use.md) pins v1.0.1.

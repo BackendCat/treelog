@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - Unreleased
+
+The guide clarifies which fields the caller has to supply and check.
+
 ## 1.0.0 - 2026-12-26
 
 Keep 0.1 paths, keys and signed heads. The [1.x contract](docs/stable.md)
