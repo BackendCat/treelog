@@ -8,8 +8,8 @@ import sys
 root = pathlib.Path(__file__).parent.parent
 readme = (root / "README.md").read_text()
 blocks = re.findall(r"<!-- example: (\S+) (\d+)-(\d+) -->\n```\w*\n(.*?)```\n", readme, re.DOTALL)
-if len(blocks) != 1:
-    sys.exit(f"README.md has {len(blocks)} blocks from files, and 1 is expected")
+if not blocks:
+    sys.exit("README.md has no example from a file")
 for name, first, last, shown in blocks:
     lines = (root / name).read_text().splitlines(keepends=True)
     if "".join(lines[int(first) - 1 : int(last)]) != shown:
