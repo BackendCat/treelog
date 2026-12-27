@@ -8,12 +8,7 @@ import tempfile
 PROGRAM = pathlib.Path(sys.argv[1]).resolve()
 DATA = pathlib.Path(__file__).parent.parent / "examples/go_sum/data"
 MODULE = "github.com/google/uuid@v1.6.0"
-GOOD = """\
-github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
-github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
-is entry 22152757 of the 74893997 that sum.golang.org signed.
-Its first 74886601 are as they were in an older head.
-"""
+GOOD = pathlib.Path(__file__).with_name("example.txt").read_text()
 files = {name: (DATA / name).read_bytes() for name in ("lookup", "latest", "inclusion", "consistency")}
 
 

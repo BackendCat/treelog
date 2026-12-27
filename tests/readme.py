@@ -14,7 +14,7 @@ for name, first, last, shown in blocks:
     lines = (root / name).read_text().splitlines(keepends=True)
     if "".join(lines[int(first) - 1 : int(last)]) != shown:
         sys.exit(f"README.md does not show {name} as it is")
-output = re.search(r'GOOD = """\\\n(.*?)"""', (root / "tests/example.py").read_text(), re.DOTALL)[1]
+output = (root / "tests/example.txt").read_text()
 if output not in readme:
     sys.exit("README.md shows another output than the example has")
 module = (root / "MODULE.bazel").read_text()
