@@ -25,6 +25,7 @@ import (
 
 const goKey = "sum.golang.org+033de0ae+Ac4zctda0e5eza+HJyk9SxEdh+s3Ux18htTTAD8OuAn8"
 const goHeader = "go.sum database tree"
+const emptyRoot = "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
 
 func must[T any](value T, err error) T {
 	if err != nil {
@@ -237,16 +238,15 @@ func (a *asker) notes(data string, count int) {
 		text := goHeader + "\n" + size + "\n" + root + "\n" + more
 		a.head(keys[0], goHeader, must(note.Sign(&note.Note{Text: text}, signers[0])))
 	}
-	empty := "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
 	for _, size := range []string{"0", "1", "00", "01", "-1", "+1", "", " 1", "1 ", "9223372036854775807", "9223372036854775808", "18446744073709551615", "18446744073709551616"} {
-		line(size, empty, "")
+		line(size, emptyRoot, "")
 	}
 	line("0", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "")
-	line("5", empty[:42]+"V=", "")
-	line("5", empty[:40]+"====", "")
-	line("5", empty[:43], "")
-	line("5", empty, "more\n")
-	line("5", empty, "more\n\nlines\n")
+	line("5", emptyRoot[:42]+"V=", "")
+	line("5", emptyRoot[:40]+"====", "")
+	line("5", emptyRoot[:43], "")
+	line("5", emptyRoot, "more\n")
+	line("5", emptyRoot, "more\n\nlines\n")
 	twice := must(note.Sign(&note.Note{Text: "twice\n"}, signers[0]))
 	twice = append(twice, "\u2014 "+signers[0].Name()+" "+base64.StdEncoding.EncodeToString([]byte{byte(signers[0].KeyHash() >> 24), byte(signers[0].KeyHash() >> 16), byte(signers[0].KeyHash() >> 8), byte(signers[0].KeyHash()), 1})+"\n"...)
 	a.note(keys[0], twice)
@@ -299,6 +299,19 @@ func answer(line string) string {
 		if tree, err := tlog.ParseTree([]byte(n.Text)); err == nil {
 			return fmt.Sprintf("%d %x", tree.N, tree.Hash[:])
 		}
+		// Go stops at int64. The wider cases are signed three-line heads.
+		lines := strings.Split(n.Text, "\n")
+		if len(lines) != 4 || lines[0] != goHeader || lines[3] != "" {
+			return "no"
+		}
+		size, err := strconv.ParseUint(lines[1], 10, 64)
+		if err != nil || size < 1<<63 || lines[1] != strconv.FormatUint(size, 10) {
+			return "no"
+		}
+		root, err := base64.StdEncoding.Strict().DecodeString(lines[2])
+		if err == nil && len(root) == tlog.HashSize {
+			return fmt.Sprintf("%d %x", size, root)
+		}
 	}
 	return "no"
 }
@@ -343,7 +356,7 @@ func stricter(line string) string {
 		switch {
 		case spelled(lines[2]):
 			return "base64 with unused bits that aren't zero"
-		case string(lines[1]) == "0":
+		case string(lines[1]) == "0" && string(lines[2]) != emptyRoot:
 			return "an empty tree with a root that isn't the one of an empty tree"
 		case bytes.Contains(text[1:], []byte("\n\n")):
 			return "an empty line among the extensions"
@@ -370,15 +383,19 @@ func check(cases, answers string) {
 		}
 		taken[kind] = count
 		if judged == given[i] {
+			if kind == "head" && judged != "no" {
+				size, _, _ := strings.Cut(judged, " ")
+				if must(strconv.ParseUint(size, 10, 64)) >= 1<<63 {
+					reasons["2^63 entries and more, which only treelog takes"]++
+				}
+			}
 			continue
 		}
-		if reason := stricter(line); given[i] == "no" && reason != "" {
-			reasons[reason]++
-			continue
-		}
-		if size, _, _ := strings.Cut(given[i], " "); kind == "head" && judged == "no" && (len(size) > 19 || len(size) == 19 && size >= "9223372036854775808") {
-			reasons["2^63 entries and more, which only treelog takes"]++
-			continue
+		if given[i] == "no" {
+			if reason := stricter(line); reason != "" {
+				reasons[reason]++
+				continue
+			}
 		}
 		wrong++
 		fmt.Printf("%.400s\n  treelog: %.100s\n  Go: %.100s\n", line, given[i], judged)
