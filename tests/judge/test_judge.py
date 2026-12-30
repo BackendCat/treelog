@@ -43,6 +43,19 @@ class Judge(unittest.TestCase):
                 self.check_answer(case, f"{1 << 63} garbage", False)
                 self.check_answer(case, f"{size} {'0' * 64}", False)
 
+    def test_duplicate_signature(self):
+        cases = subprocess.check_output(self.generate, text=True).splitlines()
+        body = b"twice\n"
+        case, = (line for line in cases if line.startswith("note ") and
+                 bytes.fromhex(line.split()[-1]).startswith(body))
+        prefix, encoded = case.rsplit(" ", 1)
+        first = bytes.fromhex(encoded).splitlines(keepends=True)[2]
+        repeated = prefix + " " + (body + b"\n" + first + first).hex()
+
+        self.check_answer(case, "no", True)
+        self.check_answer(repeated, body.hex(), True)
+        self.check_answer(repeated, "no", False)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"math/rand"
@@ -338,17 +339,20 @@ func stricter(line string) string {
 		return ""
 	}
 	end := bytes.LastIndex(raw, []byte("\n\n"))
-	text, seen := raw[:end+1], map[string]bool{}
+	text := raw[:end+1]
+	known := must(note.NewVerifier(string(undigits(word[1]))))
+	prefix := []byte("\u2014 " + known.Name() + " ")
 	for _, line := range bytes.Split(raw[end+2:], []byte("\n")) {
 		data := line[bytes.LastIndexByte(line, ' ')+1:]
 		if spelled(data) {
 			return "base64 with unused bits that aren't zero"
 		}
-		if name := string(line[:min(len(line), len(line)-len(data)+5)]); name != "" {
-			if seen[name] {
+		// Go can ignore a second signature from a signer it already checked.
+		if bytes.HasPrefix(line, prefix) {
+			sig := must(base64.StdEncoding.DecodeString(string(data)))
+			if len(sig) > 4 && binary.BigEndian.Uint32(sig) == known.KeyHash() && !known.Verify(text, sig[4:]) {
 				return "a second signature of the key is bad"
 			}
-			seen[name] = true
 		}
 	}
 	if word[0] == "head" {
